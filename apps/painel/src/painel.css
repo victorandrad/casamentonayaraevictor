@@ -779,3 +779,8 @@
   .fotos-conv__acoes { justify-content: center; }
   .fotos-conv__grade { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
 }
+
+/* Acesso do Claude: the token just created, shown once */
+.painel-token-novo { margin: 0 0 18px; padding: 14px 16px; border: 1px solid var(--nv-rose); border-radius: 14px; background: var(--nv-blush-soft); font-size: 14px; }
+.painel-token-novo p { margin: 0 0 8px; }
+.painel-token-novo code { display: block; margin-bottom: 6px; font-family: monospace; font-size: 13px; word-break: break-all; color: var(--nv-ink); }

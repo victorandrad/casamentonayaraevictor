@@ -19,6 +19,13 @@ function linkDeSenha(): { token: string; modo: ModoSenha } | null {
   const m = window.location.hash.match(/^#(definir|redefinir)-senha=([A-Za-z0-9_-]{20,100})$/);
   return m ? { token: m[2], modo: m[1] === 'definir' ? 'convite' : 'recuperacao' } : null;
 }
+// Claude's login (OAuth, /api/oauth/autorizar) sends here someone not logged in, with ?depois=<that
+// page>: once logged in, the panel goes back to it. Only that address is accepted.
+function paginaDepoisDoLogin(): string | null {
+  const depois = new URLSearchParams(window.location.search).get('depois');
+  return depois && /^\/api\/oauth\/autorizar\?[^\s]*$/.test(depois) ? depois : null;
+}
+
 const limparHash = () => history.replaceState(null, '', window.location.pathname + window.location.search);
 
 export default function Painel() {
@@ -52,7 +59,12 @@ export default function Painel() {
     setEstado({ fase: 'anonimo' });
   }, []);
 
-  if (estado.fase === 'verificando') return <div className="painel-loading">Carregando…</div>;
+  const depois = estado.fase === 'logado' ? paginaDepoisDoLogin() : null;
+  useEffect(() => {
+    if (depois) window.location.replace(depois);
+  }, [depois]);
+
+  if (estado.fase === 'verificando' || depois) return <div className="painel-loading">Carregando…</div>;
   if (estado.fase === 'senha') {
     return (
       <DefinirSenha

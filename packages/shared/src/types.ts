@@ -208,3 +208,7 @@ export type FotosConvidadosAdmin = { modo: ModoFotosConvidados; aberto: boolean;
 // One file being sent in parts: start it, send the bytes in order, then finish it.
 export type EnvioMidia = { envio: string; parte: number };
 export type MidiaEnviada = { uid: string; tipo: 'foto' | 'video'; estado: 'processando' | 'pronto' };
+
+// Acesso do Claude: tokens for the MCP server (mcp/). The value is shown only once, when created.
+export type TokenClaude = { id: number; nome: string; criadoEm: string; usadoEm: string | null };
+export type TokenClaudeCriado = { token: TokenClaude; valor: string };

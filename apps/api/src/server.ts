@@ -10,6 +10,8 @@ import { migrate } from './migrate.ts';
 import { publicRoutes } from './routes/public.ts';
 import { authRoutes } from './routes/auth.ts';
 import { adminRoutes } from './routes/admin.ts';
+import { mcpRoutes } from './routes/mcp.ts';
+import { oauthRoutes } from './routes/oauth.ts';
 import { pedidosRoutes } from './routes/pedidos.ts';
 import { mercadoPagoWebhookRoutes } from './routes/mercadopago.ts';
 import { cspRoutes } from './routes/csp.ts';
@@ -72,6 +74,8 @@ await app.register(mercadoPagoWebhookRoutes, { prefix: '/api/mercadopago' });
 await app.register(cspRoutes, { prefix: '/api' });
 await app.register(authRoutes, { prefix: '/api/auth' });
 await app.register(adminRoutes, { prefix: '/api/admin' });
+await app.register(mcpRoutes, { prefix: '/api' });
+await app.register(oauthRoutes);
 
 await migrate((msg) => app.log.info(msg));
 await app.listen({ port: config.port, host: '0.0.0.0' });

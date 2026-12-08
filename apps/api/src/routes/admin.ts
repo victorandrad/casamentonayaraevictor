@@ -13,6 +13,7 @@ import { gerarZip } from '../zip.ts';
 import { rotuloMomento } from '@nv/shared/galeria';
 import { Readable } from 'node:stream';
 import * as usuarios from '../usuarios.ts';
+import { criarToken, listarTokens, revogarToken, usuarioDoToken } from '../tokensClaude.ts';
 import {
   arquivosParaBaixar,
   envioAberto,
@@ -86,8 +87,30 @@ const categoriaBody = {
 
 const notFound = { erro: 'Item não encontrado.' };
 
+// What a token of the Claude access (MCP) never reaches: the account, the panel's users, the payment
+// account, the site's security and the tokens themselves. Those stay for someone logged in.
+const ROTAS_FORA_DO_TOKEN = ['/api/admin/conta', '/api/admin/usuarios', '/api/admin/mercadopago', '/api/admin/seguranca', '/api/admin/tokens'];
+
+declare module 'fastify' {
+  interface FastifyRequest {
+    viaTokenClaude?: boolean;
+  }
+}
+
 export async function adminRoutes(app: FastifyInstance) {
-  app.addHook('preHandler', requireAuth);
+  // Logged in (session cookie) or, for the MCP server, "Authorization: Bearer nv_…".
+  app.addHook('preHandler', async (req, reply) => {
+    const bearer = /^Bearer (\S+)$/.exec(req.headers.authorization ?? '')?.[1];
+    if (!bearer) return requireAuth(req, reply);
+    const usuario = await usuarioDoToken(bearer);
+    if (!usuario) return reply.code(401).send({ erro: 'Token do Claude inválido ou revogado. Crie outro no painel, em Configurações › Acesso do Claude.' });
+    const rota = req.routeOptions.url ?? '';
+    if (ROTAS_FORA_DO_TOKEN.some((r) => rota.startsWith(r))) {
+      return reply.code(403).send({ erro: 'Esta área do painel não está liberada para o acesso do Claude.' });
+    }
+    req.usuario = usuario;
+    req.viaTokenClaude = true;
+  });
   // Changing the settings and the Mercado Pago account are for the master only (the settings stay
   // readable: the gift list shows the fee from them).
   app.addHook('preHandler', async (req, reply) => {
@@ -95,7 +118,8 @@ export async function adminRoutes(app: FastifyInstance) {
     if (
       (rota === '/api/admin/configuracoes' && req.method !== 'GET') ||
       rota.startsWith('/api/admin/mercadopago') ||
-      rota.startsWith('/api/admin/seguranca')
+      rota.startsWith('/api/admin/seguranca') ||
+      rota.startsWith('/api/admin/tokens')
     ) {
       return requireOwner(req, reply);
     }
@@ -599,6 +623,27 @@ export async function adminRoutes(app: FastifyInstance) {
   // Mercado Pago brings them back to /retorno, which goes on to the panel with the result.
   // What the site's Content Security Policy blocked (or would block), for the couple to review.
   app.get('/seguranca/csp', async () => avisosCsp());
+
+  // Acesso do Claude (tokens of the MCP server)
+  app.get('/tokens', async () => listarTokens());
+
+  app.post<{ Body: { nome: string } }>(
+    '/tokens',
+    {
+      schema: {
+        body: { type: 'object', required: ['nome'], additionalProperties: false, properties: { nome: { type: 'string', minLength: 1, maxLength: 60 } } },
+      },
+    },
+    async (req, reply) => {
+      const nome = req.body.nome.trim();
+      if (!nome) return reply.code(400).send({ erro: 'Dê um nome ao acesso, por exemplo "Claude do Victor".' });
+      return reply.code(201).send(await criarToken(req.usuario!.id, nome));
+    },
+  );
+
+  app.delete<{ Params: { id: number } }>('/tokens/:id', { schema: { params: idParams } }, async (req, reply) =>
+    (await revogarToken(req.params.id)) ? reply.code(204).send() : reply.code(404).send(notFound),
+  );
 
   app.get('/mercadopago', async () => ({ ...(await mercadoPagoConta.situacao()), ultimoErro: ultimoErroMercadoPago() }));
 

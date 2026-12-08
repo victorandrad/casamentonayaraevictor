@@ -44,6 +44,7 @@ O site do nosso casamento: convite, confirmação de presença, lista de present
 - [Pagamentos (Mercado Pago)](#pagamentos)
 - [E-mail](#email)
 - [Deploy](#deploy)
+- [Claude no painel (MCP)](#claude)
 - [Referência da API](#api)
 - [Antes do grande dia](#checklist)
 
@@ -362,6 +363,64 @@ Em *Settings → Secrets and variables → Actions*. A cada deploy o job manda o
 
 ---
 
+<a id="claude"></a>
+
+## 🤖 Claude no painel (MCP)
+
+A API tem um servidor MCP em **`https://casamentonayaraevictor.com.br/api/mcp`**. Com ele, o Claude cuida do painel conversando com vocês, por exemplo:
+- "cadastra um jogo de taças de R$ 180 no Chá-Bar";
+- "cria o convite da família Silva com 3 acompanhantes, só cerimônia";
+- "quais recados chegaram esta semana?".
+
+Ele roda dentro do container da API: não há container novo nem nada para instalar no computador.
+
+**O que o Claude consegue fazer:**
+
+| Área | Ferramentas |
+| --- | --- |
+| Resumo | `resumo` (convidados, respostas, recados, presentes recebidos e valores) |
+| Categorias | `listar_categorias`, `criar_categoria`, `editar_categoria`, `remover_categoria` |
+| Presentes | `listar_presentes`, `criar_presente`, `editar_presente`, `remover_presente`, `marcar_dado_fora_do_site`, `botoes_presentear` |
+| Recebidos | `listar_pedidos` |
+| Convidados | `listar_convidados`, `criar_convidado`, `editar_convidado`, `remover_convidado` (devolvem o link do convite) |
+| Recados | `listar_recados`, `mostrar_recado`, `remover_recado` |
+
+- **Valores:** em reais, o que vocês recebem. O site soma a taxa do pagamento para o convidado.
+- **Foto de um presente:** precisa ser um link `https://`. Arquivos do computador continuam sendo enviados pelo painel.
+
+**Conectar:**
+
+1. **Adicione o servidor no Claude.**
+   - **Claude Code:**
+     ```bash
+     claude mcp add --transport http --scope user casamento https://casamentonayaraevictor.com.br/api/mcp
+     ```
+     Depois, no Claude Code, rode `/mcp`, escolha `casamento` e clique em *Authenticate*.
+   - **Claude.ai e Claude Desktop:** em *Settings › Connectors › Add custom connector*, use o mesmo endereço.
+2. **Faça o login.** O navegador abre o site. Entrem no painel com a conta do dono, se ainda não estiverem logados, e cliquem em **Permitir**.
+3. **Pronto:** o Claude recebe o token sozinho. O acesso aparece em *Configurações › Acesso do Claude*, onde pode ser revogado.
+
+Ainda dá para usar um token criado à mão no painel. Ele serve para clientes sem login, com o cabeçalho `Authorization: Bearer nv_…`.
+
+**Como o login funciona:** é OAuth 2.1, como o MCP pede, em [apps/api/src/routes/oauth.ts](apps/api/src/routes/oauth.ts).
+
+| Passo | Endereço |
+| --- | --- |
+| O Claude descobre onde fazer login | `/.well-known/oauth-protected-resource` e `/.well-known/oauth-authorization-server` (o Nginx repassa para a API) |
+| O Claude se registra sozinho | `POST /api/oauth/registrar` (só endereços de volta `https://` ou `http://localhost`) |
+| O dono permite | `/api/oauth/autorizar` (só o dono; quem não estiver logado passa pelo login do painel e volta) |
+| O Claude troca o código pelo token | `POST /api/oauth/token` (PKCE S256; código de uso único, válido por 5 minutos) |
+
+O token é um token do Acesso do Claude como qualquer outro: não expira, mas pode ser revogado no painel.
+
+**Segurança:**
+- **O que o token não alcança:** a conta, os usuários do painel, o Mercado Pago e os próprios tokens. A lista fica em `ROTAS_FORA_DO_TOKEN`, em [apps/api/src/routes/admin.ts](apps/api/src/routes/admin.ts).
+- **O que é guardado:** só o sha256 do token, na tabela `tokens_claude`.
+- **Como cada ferramenta age:** chama a rota do painel dentro do próprio processo (`app.inject`), com as mesmas validações. O servidor não guarda sessão: cada chamada é independente.
+- **Se o token vazar:** **Revogar** no painel corta o acesso na hora.
+
+---
+
 <a id="api"></a>
 
 ## 🔌 Referência da API
@@ -377,6 +436,7 @@ Em *Settings → Secrets and variables → Actions*. A cada deploy o job manda o
 | `POST /api/auth/login` · `logout` · `GET me` | — | sessão do painel |
 | `/api/auth/convite/:token` · `recuperar-senha` · `redefinir/:token` | — | convites e recuperação de senha |
 | `/api/admin/*` | noivos | painel (alguns só para o master) |
+| `POST /api/mcp` · `/api/admin/*` com `Authorization: Bearer nv_…` · `/api/oauth/*` · `/.well-known/oauth-*` | Claude (login OAuth ou token do painel) | servidor MCP e o painel por trás dele, sem conta, usuários, Mercado Pago e tokens ([Claude](#claude)) |
 
 🔒 **Segurança:** senhas com scrypt; sessão em cookie `HttpOnly` + `SameSite=Lax` (o banco guarda só o hash do token, validade de 30 dias); escritas de outras origens recusadas (`ALLOWED_ORIGINS`); login limitado a 5 tentativas a cada 15 min. Em produção, HTTPS com `COOKIE_SECURE=true`.
 
