@@ -2,7 +2,7 @@ import { useState, type FormEvent } from 'react';
 import { descreverTaxa, precoComTaxa } from '@nv/shared/taxas';
 import { formatBRL } from '@nv/shared/api';
 import { errorMessage } from '@nv/shared/api';
-import type { Configuracoes as ConfigData, Usuario } from '@nv/shared/types';
+import type { Configuracoes as ConfigData, ConfiguracoesInput, Usuario } from '@nv/shared/types';
 import { adminApi } from '../adminApi';
 import { useLoad } from '../useLoad';
 import { ContaMercadoPago } from '../ContaMercadoPago';
@@ -14,11 +14,31 @@ export function Configuracoes({ usuario }: { usuario: Usuario }) {
   const { data, setData, erro, setErro } = useLoad(carregar);
   const [salvo, setSalvo] = useState(false);
 
+  const [salvandoPresentear, setSalvandoPresentear] = useState(false);
+
+  const enviar = (body: ConfiguracoesInput) => adminApi<ConfigData>('/admin/configuracoes', { method: 'PUT', body });
+
+  // Saved as soon as it is clicked; the fee keeps whatever is being typed in its own form.
+  const mudarPresentear = async (presentear: boolean) => {
+    if (!data) return;
+    setSalvandoPresentear(true);
+    try {
+      const salvo = await enviar({ presentear });
+      setData({ ...data, presentear: salvo.presentear });
+      setErro('');
+    } catch (error) {
+      setErro(errorMessage(error));
+    } finally {
+      setSalvandoPresentear(false);
+    }
+  };
+
   const salvar = async (e: FormEvent) => {
     e.preventDefault();
     if (!data) return;
     try {
-      setData(await adminApi<ConfigData>('/admin/configuracoes', { method: 'PUT', body: data }));
+      const salvo = await enviar({ taxa: data.taxa });
+      setData({ ...data, taxa: salvo.taxa });
       setErro('');
       setSalvo(true);
       setTimeout(() => setSalvo(false), 2500);
@@ -36,6 +56,27 @@ export function Configuracoes({ usuario }: { usuario: Usuario }) {
         </p>
       )}
       <ContaMercadoPago />
+
+      <div className="painel-card painel-narrow">
+        <h3 className="painel-h3">Botões de presentear</h3>
+        <label className="painel-checkbox">
+          <input
+            type="checkbox"
+            checked={data?.presentear ?? true}
+            disabled={!data || salvandoPresentear || !usuario.dono}
+            onChange={(e) => mudarPresentear(e.target.checked)}
+          />
+          <span>
+            Mostrar os botões de presentear na lista
+            <small>
+              Desligado, a lista de presentes continua no site, só para ver: somem os botões “Presentear” e
+              “Contribuir” e o carrinho, e o site não aceita novos pagamentos. Um Pix que já foi gerado ainda pode ser
+              pago.
+              {!usuario.dono && ' Só o dono do painel pode mudar esta opção.'}
+            </small>
+          </span>
+        </label>
+      </div>
 
       <form className="painel-card painel-narrow" onSubmit={salvar}>
         <h3 className="painel-h3">Taxa dos presentes</h3>

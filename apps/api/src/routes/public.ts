@@ -88,5 +88,6 @@ export async function publicRoutes(app: FastifyInstance) {
     categorias: await repo.listCategorias(),
     presentes: await repo.listPresentes(),
     taxa: await repo.getTaxa(),
+    presentear: await repo.getPresentear(),
   }));
 }

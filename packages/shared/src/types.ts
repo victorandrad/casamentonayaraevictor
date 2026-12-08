@@ -54,7 +54,8 @@ export type Presente = {
   emPagamento: number;
 };
 // `valorCentavos` of each gift is what the couple receives; guests pay it plus `taxa`.
-export type ListaPresentes = { categorias: Categoria[]; presentes: Presente[]; taxa: Taxa };
+// `presentear`: false when the couple hid the gift buttons in the panel (the list is only shown).
+export type ListaPresentes = { categorias: Categoria[]; presentes: Presente[]; taxa: Taxa; presentear: boolean };
 
 // Auth
 // `dono`: the panel owner (ADMIN_EMAIL), the only one who manages the other users.
@@ -97,7 +98,9 @@ export type ConvidadoAdmin = {
 export type ConvidadoInput = { nome: string; limiteAcompanhantes: number; recepcao: boolean };
 export type RecadoAdmin = Recado & { visivel: boolean };
 export type PresenteInput = Omit<Presente, 'id' | 'disponivel' | 'presenteados' | 'emPagamento' | 'foraDoSite'>;
-export type Configuracoes = { taxa: Taxa };
+// `presentear`: whether guests can give gifts on the site (the buttons on the list and the checkout).
+export type Configuracoes = { taxa: Taxa; presentear: boolean };
+export type ConfiguracoesInput = Partial<Configuracoes>;
 export type AplicacaoMercadoPagoInput = { clientId: string; clientSecret: string };
 // Public Key and Access Token of an application's credentials, pasted instead of connecting with OAuth.
 export type CredenciaisMercadoPagoInput = { publicKey: string; accessToken: string; producao: boolean };

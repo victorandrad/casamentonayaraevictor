@@ -5,6 +5,7 @@ import { ContaNaoConectada, PagamentoRecusadoPeloMercadoPago } from '../mercadop
 import { chavePublica } from '../mercadopagoConta.ts';
 import { chavePublicaPush, InscricaoInvalida, inscrever } from '../push.ts';
 import { abrirLink, criarLink, LinkExpirado, MAX_ITENS_LINK, type ItemLink } from '../linkCheckout.ts';
+import { getPresentear } from '../repo.ts';
 import { MOTIVO_PADRAO, pagamentoDisponivel, pagar, PedidoInvalido, pedidoPorUid } from '../pedidos.ts';
 
 const UUID = '^[0-9a-fA-F]{8}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{4}-[0-9a-fA-F]{12}$';
@@ -98,6 +99,8 @@ export async function pedidosRoutes(app: FastifyInstance) {
       },
     },
     async (req, reply): Promise<PagamentoResultado | void> => {
+      // The couple hid the gift buttons: no new gifts (a Pix already created can still be paid).
+      if (!(await getPresentear())) return reply.code(409).send({ erro: 'A lista de presentes não está recebendo presentes pelo site no momento.' });
       if (!(await pagamentoDisponivel())) return reply.code(503).send({ erro: 'O pagamento online ainda não está disponível. Tente mais tarde.' });
       const nome = req.body.convidado.nome.trim();
       const email = req.body.convidado.email.trim().toLowerCase();

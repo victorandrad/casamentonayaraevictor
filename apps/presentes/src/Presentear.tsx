@@ -75,6 +75,8 @@ export default function Presentear() {
 
   const carrinho = useCarrinho();
   const [listaCarregada, setListaCarregada] = useState(false);
+  // The couple hid the gift buttons in the panel: the checkout is closed (an order page still opens).
+  const [fechado, setFechado] = useState(false);
   const [convidado, setConvidadoEstado] = useState<Convidado>(lerRascunho);
   const [erroDados, setErroDados] = useState('');
   const [aviso, setAviso] = useState('');
@@ -120,7 +122,9 @@ export default function Presentear() {
         }
       }
       const lista = await buscarLista();
-      if (ativo) despachar({ tipo: 'sincronizar', presentes: lista.presentes });
+      if (!ativo) return;
+      setFechado(!lista.presentear);
+      despachar({ tipo: 'sincronizar', presentes: lista.presentes });
     })()
       .catch((error) => ativo && setAviso(errorMessage(error)))
       .finally(() => ativo && setListaCarregada(true));
@@ -157,10 +161,10 @@ export default function Presentear() {
   // A step that needs what came before (e.g. the payment page reloaded, so the CPF is gone) goes back to it.
   useEffect(() => {
     if (pedidoUid) return;
-    if (etapa !== 'carrinho' && listaCarregada && carrinho.itens.length === 0) navegar(BASE, { substituir: true });
+    if (etapa !== 'carrinho' && listaCarregada && (fechado || carrinho.itens.length === 0)) navegar(BASE, { substituir: true });
     else if (etapa === 'pagamento' && !dadosCompletos(convidado)) ir(`${BASE}/dados`, { substituir: true });
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `ir` only reads the current link
-  }, [etapa, pedidoUid, listaCarregada, carrinho.itens.length, convidado]);
+  }, [etapa, pedidoUid, listaCarregada, fechado, carrinho.itens.length, convidado]);
 
   // Each page starts with focus on its title, for keyboard and screen-reader users.
   useEffect(() => {
@@ -226,7 +230,7 @@ export default function Presentear() {
         <button className="presentear__marca" onClick={voltarALista} aria-label="Voltar ao site">
           N<em>&amp;</em>V
         </button>
-        {!pedidoUid && (
+        {!pedidoUid && !fechado && (
           <ol className="checkout__steps presentear__etapas" aria-label="Etapas">
             {ETAPAS.map(([id, label], i) => (
               <li key={id} className={i < atual ? 'is-done' : i === atual ? 'is-current' : ''} aria-current={i === atual ? 'step' : undefined}>
@@ -259,7 +263,19 @@ export default function Presentear() {
           </section>
         )}
 
-        {!pedidoUid && etapa === 'carrinho' && (
+        {!pedidoUid && fechado && (
+          <section className="presentear__vazio">
+            <h1 className="presentear__titulo" tabIndex={-1} ref={titulo}>
+              A lista não está recebendo presentes agora
+            </h1>
+            <p>Os noivos pausaram os presentes pelo site. Sua presença continua sendo o nosso maior presente. ♥</p>
+            <button className="nv-btn-outline" onClick={voltarALista}>
+              Voltar ao site
+            </button>
+          </section>
+        )}
+
+        {!pedidoUid && !fechado && etapa === 'carrinho' && (
           <section className="presentear__pagina nv-fade-up">
             <h1 className="presentear__titulo" tabIndex={-1} ref={titulo}>
               Seus presentes
@@ -333,7 +349,7 @@ export default function Presentear() {
           </section>
         )}
 
-        {!pedidoUid && etapa === 'dados' && (
+        {!pedidoUid && !fechado && etapa === 'dados' && (
           <form className="presentear__pagina nv-fade-up" onSubmit={enviarDados} noValidate>
             <h1 className="presentear__titulo" tabIndex={-1} ref={titulo}>
               Quem está presenteando?
@@ -399,7 +415,7 @@ export default function Presentear() {
           </form>
         )}
 
-        {!pedidoUid && etapa === 'pagamento' && dadosCompletos(convidado) && carrinho.itens.length > 0 && (
+        {!pedidoUid && !fechado && etapa === 'pagamento' && dadosCompletos(convidado) && carrinho.itens.length > 0 && (
           <section className="presentear__pagamento nv-fade-up">
             <div className="presentear__resumo">
               <h1 className="presentear__titulo" tabIndex={-1} ref={titulo}>

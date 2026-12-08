@@ -1,7 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { ICONES_CATEGORIA } from '@nv/shared/categorias';
 import { IDS_MOMENTOS } from '@nv/shared/galeria';
-import type { AplicacaoMercadoPagoInput, CategoriaInput, CredenciaisMercadoPagoInput, Configuracoes, ConvidadoInput, FotoGaleriaInput, FotosConvidadosAdmin, ModoFotosConvidados, OrganizacaoLista, PresenteInput } from '@nv/shared/types';
+import type { AplicacaoMercadoPagoInput, CategoriaInput, CredenciaisMercadoPagoInput, Configuracoes, ConfiguracoesInput, ConvidadoInput, FotoGaleriaInput, FotosConvidadosAdmin, ModoFotosConvidados, OrganizacaoLista, PresenteInput } from '@nv/shared/types';
 import { destroyOtherSessions, requireAuth, requireOwner, SESSION_COOKIE } from '../auth.ts';
 import * as repo from '../repo.ts';
 import { enviarReciboDoPedido, listarPedidos } from '../pedidos.ts';
@@ -560,18 +560,21 @@ export async function adminRoutes(app: FastifyInstance) {
   // Configurações
   const lerConfiguracoes = async (): Promise<Configuracoes> => ({
     taxa: await repo.getTaxa(),
+    presentear: await repo.getPresentear(),
   });
   app.get('/configuracoes', lerConfiguracoes);
 
-  app.put<{ Body: Configuracoes }>(
+  // Each card of the panel saves only its own part.
+  app.put<{ Body: ConfiguracoesInput }>(
     '/configuracoes',
     {
       schema: {
         body: {
           type: 'object',
-          required: ['taxa'],
           additionalProperties: false,
+          minProperties: 1,
           properties: {
+            presentear: { type: 'boolean' },
             taxa: {
               type: 'object',
               required: ['percentual', 'fixoCentavos'],
@@ -586,7 +589,8 @@ export async function adminRoutes(app: FastifyInstance) {
       },
     },
     async (req): Promise<Configuracoes> => {
-      await repo.setTaxa(req.body.taxa);
+      if (req.body.taxa) await repo.setTaxa(req.body.taxa);
+      if (req.body.presentear !== undefined) await repo.setPresentear(req.body.presentear);
       return lerConfiguracoes();
     },
   );

@@ -15,10 +15,12 @@ type GridProps = {
   gifts: Presente[];
   noCarrinho: (id: string) => number;
   recemAdicionado: string | null;
+  // false: the couple hid the gift buttons; the list is only shown
+  presentear: boolean;
   onAdicionar: (g: Presente) => void;
 };
 
-function GiftGrid({ icon, titulo, gifts, noCarrinho, recemAdicionado, onAdicionar }: GridProps) {
+function GiftGrid({ icon, titulo, gifts, noCarrinho, recemAdicionado, presentear, onAdicionar }: GridProps) {
   return (
     <>
       <h3 className="presentes-group">
@@ -27,7 +29,8 @@ function GiftGrid({ icon, titulo, gifts, noCarrinho, recemAdicionado, onAdiciona
       </h3>
       <div className="presentes-grid">
         {gifts.map((gift) => {
-          const qtd = noCarrinho(gift.id);
+          // With the buttons hidden, a cart left from an earlier visit isn't shown either.
+          const qtd = presentear ? noCarrinho(gift.id) : 0;
           const esgotado = gift.disponivel === 0;
           const cota = gift.quantidadeMaxima === null;
           const noLimite = gift.disponivel !== null && qtd >= gift.disponivel;
@@ -47,31 +50,33 @@ function GiftGrid({ icon, titulo, gifts, noCarrinho, recemAdicionado, onAdiciona
               )}
               <h4 className="presentes-card__name">{gift.nome}</h4>
               <p className="presentes-card__price">{formatBRL(gift.valorCentavos)}</p>
-              {cota && <p className="presentes-card__nota">Contribua quantas vezes quiser</p>}
+              {cota && presentear && <p className="presentes-card__nota">Contribua quantas vezes quiser</p>}
               {!cota && gift.quantidadeMaxima! > 1 && !esgotado && (
                 <p className="presentes-card__nota">
                   {gift.disponivel === 1 ? 'Resta 1' : `Restam ${gift.disponivel}`}
                 </p>
               )}
-              <button
-                className={recemAdicionado === gift.id ? 'nv-btn-outline presentes-card__cta is-added' : 'nv-btn-outline presentes-card__cta'}
-                onClick={() => onAdicionar(gift)}
-                disabled={esgotado || noLimite}
-              >
-                {esgotado
-                  ? 'Já presenteado'
-                  : recemAdicionado === gift.id
-                    ? '✓ Adicionado'
-                    : noLimite
-                      ? '✓ No carrinho'
-                      : qtd
-                        ? cota
-                          ? 'Contribuir mais uma vez'
-                          : 'Adicionar mais um'
-                        : cota
-                          ? 'Contribuir'
-                          : 'Presentear'}
-              </button>
+              {presentear && (
+                <button
+                  className={recemAdicionado === gift.id ? 'nv-btn-outline presentes-card__cta is-added' : 'nv-btn-outline presentes-card__cta'}
+                  onClick={() => onAdicionar(gift)}
+                  disabled={esgotado || noLimite}
+                >
+                  {esgotado
+                    ? 'Já presenteado'
+                    : recemAdicionado === gift.id
+                      ? '✓ Adicionado'
+                      : noLimite
+                        ? '✓ No carrinho'
+                        : qtd
+                          ? cota
+                            ? 'Contribuir mais uma vez'
+                            : 'Adicionar mais um'
+                          : cota
+                            ? 'Contribuir'
+                            : 'Presentear'}
+                </button>
+              )}
             </div>
           );
         })}
@@ -139,11 +144,17 @@ export default function Presentes() {
     <section id="presentes" className="nv-section">
       <div className="nv-container--wide">
         <SectionHeader eyebrow="Lista de presentes" title="Nos ajude a começar">
-          <p className="nv-lead">
-            Sua presença é o nosso maior presente. Mas, se quiser nos presentear, escolha um ou mais itens abaixo e
-            finalize quando quiser.
-          </p>
-          <p className="presentes-nota">Os valores já incluem a taxa de processamento do pagamento.</p>
+          {!lista || lista.presentear ? (
+            <>
+              <p className="nv-lead">
+                Sua presença é o nosso maior presente. Mas, se quiser nos presentear, escolha um ou mais itens abaixo e
+                finalize quando quiser.
+              </p>
+              <p className="presentes-nota">Os valores já incluem a taxa de processamento do pagamento.</p>
+            </>
+          ) : (
+            <p className="nv-lead">Sua presença é o nosso maior presente. Aqui estão alguns itens que vão nos ajudar a começar.</p>
+          )}
         </SectionHeader>
         {!lista && !erro && <p className="presentes-status">Carregando a lista…</p>}
         {!lista && erro && (
@@ -202,6 +213,7 @@ export default function Presentes() {
                 gifts={gifts}
                 noCarrinho={noCarrinho}
                 recemAdicionado={recemAdicionado}
+                presentear={lista.presentear}
                 onAdicionar={adicionar}
               />
             ) : null;
@@ -220,7 +232,7 @@ export default function Presentes() {
       )}
 
       {/* The checkout is its own pages (/presentear): cart, details, payment. */}
-      {carrinho.quantidade > 0 && (
+      {carrinho.quantidade > 0 && lista?.presentear && (
         <button
           key={carrinho.quantidade}
           className="presentes-cart-fab"

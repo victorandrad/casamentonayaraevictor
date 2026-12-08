@@ -483,6 +483,10 @@ export async function getTaxa(): Promise<Taxa> {
   };
 }
 
+// Gift buttons on the list (the couple can hide them in the panel; on by default)
+export const getPresentear = async (): Promise<boolean> => (await getConfig('presentear', 'sim')) !== 'nao';
+export const setPresentear = (ligado: boolean) => setConfig('presentear', ligado ? 'sim' : 'nao');
+
 export async function setTaxa(taxa: Taxa): Promise<void> {
   await setConfig('taxa_presentes_pct', String(Math.round(taxa.percentual * 100) / 100));
   await setConfig('taxa_presentes_fixo', String(Math.round(taxa.fixoCentavos)));
