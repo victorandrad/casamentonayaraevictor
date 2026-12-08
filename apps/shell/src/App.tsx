@@ -9,6 +9,7 @@ import { Petals } from './components/Petals';
 import { Footer } from './components/Footer';
 import { MapaMaroto } from './components/MapaMaroto';
 import { AvisoCookies } from './components/AvisoCookies';
+import { manterAncoraAoCarregar } from './ancora';
 
 const Evento = lazy(() => import('evento/Evento'));
 const Traje = lazy(() => import('evento/Traje'));
@@ -52,6 +53,9 @@ export function App() {
     window.addEventListener('hashchange', aoMudar);
     return () => window.removeEventListener('hashchange', aoMudar);
   }, []);
+  // A link or reload with #section lands on that section even though the remotes load after it.
+  useEffect(() => (caminho === '' ? manterAncoraAoCarregar() : undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
+
   // The couple's panel lives at /painel and replaces the public site.
   if (caminho === '/painel') {
     return <RemoteSlot name="painel/Painel" component={Painel} />;
