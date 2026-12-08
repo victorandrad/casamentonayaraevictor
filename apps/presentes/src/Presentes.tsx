@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Carregando, EstadoVazio, Icon, navegar, Placeholder, SectionHeader, Skeleton, type IconName } from '@nv/shared';
+import { Carregando, EstadoVazio, Icon, Imagem, navegar, Placeholder, SectionHeader, Skeleton, type IconName } from '@nv/shared';
 import { errorMessage, formatBRL } from '@nv/shared/api';
 import { iconeDaCategoria } from '@nv/shared/categorias';
 import type { ListaPresentes, Presente } from '@nv/shared/types';
@@ -44,7 +44,7 @@ function GiftGrid({ icon, titulo, gifts, noCarrinho, recemAdicionado, presentear
               )}
               {cota && !qtd && <span className="presentes-card__tag">Cota</span>}
               {gift.fotoUrl ? (
-                <img className="presentes-card__photo" src={gift.fotoUrl} alt={gift.nome} loading="lazy" />
+                <Imagem className="presentes-card__photo" src={gift.fotoUrl} alt={gift.nome} loading="lazy" />
               ) : (
                 <Placeholder className="presentes-card__photo" label="foto do item" />
               )}

@@ -2,7 +2,7 @@ import { useRef, useState, type CSSProperties, type FormEvent } from 'react';
 import { closestCenter, DndContext, KeyboardSensor, MouseSensor, TouchSensor, useSensor, useSensors, type DragEndEvent } from '@dnd-kit/core';
 import { arrayMove, rectSortingStrategy, SortableContext, sortableKeyboardCoordinates, useSortable } from '@dnd-kit/sortable';
 import { CSS } from '@dnd-kit/utilities';
-import { EstadoVazio, Icon } from '@nv/shared';
+import { EstadoVazio, Icon, Imagem } from '@nv/shared';
 import { errorMessage } from '@nv/shared/api';
 import { MOMENTOS, rotuloMomento, type Momento } from '@nv/shared/galeria';
 import type { FotoGaleria } from '@nv/shared/types';
@@ -220,7 +220,7 @@ function CartaoFoto({ foto, onEditar, onExcluir }: { foto: FotoGaleria; onEditar
   return (
     <li ref={setNodeRef} style={style} className={isDragging ? 'galeria-cartao is-arrastando' : 'galeria-cartao'}>
       <div className="galeria-cartao__foto" {...attributes} {...listeners} aria-label={`Arrastar ${foto.legenda || 'foto'} para mudar a ordem`}>
-        <img src={foto.url} alt="" loading="lazy" draggable={false} />
+        <Imagem src={foto.url} alt="" loading="lazy" draggable={false} />
         <span className="galeria-cartao__alca" aria-hidden>
           ⠿
         </span>

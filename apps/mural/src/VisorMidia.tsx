@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type PointerEvent } from 'react';
+import { Imagem } from '@nv/shared';
 import type { MidiaConvidado } from '@nv/shared/types';
 
 type Props = {
@@ -103,7 +104,7 @@ export function VisorMidia({ itens, indice, onMudar, onFechar, podeExcluir, onEx
         {atual.tipo === 'video' ? (
           <video key={atual.uid} className="visor__midia" src={atual.url} poster={atual.miniatura} controls playsInline autoPlay preload="metadata" />
         ) : (
-          <img key={atual.uid} className="visor__midia" src={atual.url} alt={atual.nome ? `Foto enviada por ${atual.nome}` : 'Foto de um convidado'} draggable={false} />
+          <Imagem key={atual.uid} className="visor__midia nv-imagem--escura" src={atual.url} alt={atual.nome ? `Foto enviada por ${atual.nome}` : 'Foto de um convidado'} draggable={false} />
         )}
         {indice < itens.length - 1 && (
           <button className="visor__nav visor__nav--prox" onClick={() => ir(1)} aria-label="Próxima">

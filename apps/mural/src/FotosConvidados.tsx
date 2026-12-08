@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Carregando, EstadoVazio, Icon, navegar, Skeleton } from '@nv/shared';
+import { Carregando, EstadoVazio, Icon, Imagem, navegar, Skeleton } from '@nv/shared';
 import { errorMessage } from '@nv/shared/api';
 import type { FotosConvidados as Dados, MidiaConvidado } from '@nv/shared/types';
 import { carregarFotosConvidados, enviarArquivo, excluirMinha, formatarDuracao, minhas, nomeSalvo, salvarNome, tipoDoArquivo } from './envioFotos';
@@ -289,7 +289,7 @@ export default function FotosConvidados() {
             {itens.map((m: MidiaConvidado, i) => (
               <li key={m.uid}>
                 <button className="fotos-grade__item" onClick={() => setAberta(i)} aria-label={`${m.tipo === 'video' ? 'Vídeo' : 'Foto'}${m.nome ? ` de ${m.nome}` : ''}`}>
-                  <img src={m.miniatura} alt="" loading="lazy" draggable={false} />
+                  <Imagem src={m.miniatura} alt="" loading="lazy" draggable={false} />
                   {m.tipo === 'video' && (
                     <span className="fotos-grade__video" aria-hidden>
                       <Icon name="play" size={14} /> {formatarDuracao(m.duracao)}

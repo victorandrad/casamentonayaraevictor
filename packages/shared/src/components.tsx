@@ -1,4 +1,4 @@
-import type { CSSProperties, ReactNode } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, type ImgHTMLAttributes, type ReactNode } from 'react';
 import { Icon, Ornament, type IconName } from './ornaments';
 
 export function SectionHeader({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
@@ -76,5 +76,36 @@ export function SecaoSkeleton() {
       <Skeleton className="nv-skeleton-secao__linha nv-skeleton-secao__linha--curta" />
       <Skeleton className="nv-skeleton-secao__bloco" />
     </Carregando>
+  );
+}
+
+// An <img> that shows the skeleton shimmer in its own box until the picture arrives, then fades it in.
+// Used where photos change in place (gift list pages, galleries, the photo viewer), so a slow image
+// is a soft placeholder instead of an empty square. Same props as <img>.
+export function Imagem({ className = '', onLoad, onError, src, ...props }: ImgHTMLAttributes<HTMLImageElement>) {
+  const ref = useRef<HTMLImageElement>(null);
+  const [pronta, setPronta] = useState(false);
+
+  // A new src starts over; one already in the cache is ready at once (no load event after mount).
+  useEffect(() => {
+    const img = ref.current;
+    setPronta(!!img && img.complete && img.naturalWidth > 0);
+  }, [src]);
+
+  return (
+    <img
+      ref={ref}
+      src={src}
+      {...props}
+      className={`${className} nv-imagem${pronta ? ' is-pronta' : ''}`}
+      onLoad={(e) => {
+        setPronta(true);
+        onLoad?.(e);
+      }}
+      onError={(e) => {
+        setPronta(true);
+        onError?.(e);
+      }}
+    />
   );
 }

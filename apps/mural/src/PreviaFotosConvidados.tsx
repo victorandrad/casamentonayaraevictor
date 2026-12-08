@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { Icon, navegar, SectionHeader } from '@nv/shared';
+import { Icon, Imagem, navegar, SectionHeader } from '@nv/shared';
 import type { FotosConvidados } from '@nv/shared/types';
 import { carregarFotosConvidados } from './envioFotos';
 import './fotosConvidados.css';
@@ -33,7 +33,7 @@ export default function PreviaFotosConvidados() {
             {dados.itens.slice(0, NA_PREVIA).map((m) => (
               <li key={m.uid}>
                 <a className="fotos-grade__item" href="/fotos" onClick={abrir} aria-label={`${m.tipo === 'video' ? 'Vídeo' : 'Foto'}${m.nome ? ` de ${m.nome}` : ''}`}>
-                  <img src={m.miniatura} alt="" loading="lazy" draggable={false} />
+                  <Imagem src={m.miniatura} alt="" loading="lazy" draggable={false} />
                   {m.tipo === 'video' && (
                     <span className="fotos-grade__video" aria-hidden>
                       <Icon name="play" size={14} />

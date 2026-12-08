@@ -1,5 +1,5 @@
 import { useMemo, useState } from 'react';
-import { casamento, EstadoVazio } from '@nv/shared';
+import { casamento, EstadoVazio, Imagem } from '@nv/shared';
 import { errorMessage } from '@nv/shared/api';
 import type { FotosConvidadosAdmin, MidiaConvidadoAdmin, ModoFotosConvidados } from '@nv/shared/types';
 import { adminApi, copyText, formatDate } from '../adminApi';
@@ -209,7 +209,7 @@ export function FotosConvidados() {
             {paginacao.visiveis.map((m) => (
               <li key={m.id} className={m.visivel ? 'fotos-conv__item' : 'fotos-conv__item is-oculta'}>
                 <a className="fotos-conv__miniatura" href={m.url ?? undefined} target="_blank" rel="noopener" aria-label="Abrir em tamanho real">
-                  {m.miniatura ? <img src={m.miniatura} alt="" loading="lazy" /> : <span className="fotos-conv__sem">{m.estado === 'processando' ? 'Convertendo…' : 'Não foi possível converter'}</span>}
+                  {m.miniatura ? <Imagem src={m.miniatura} alt="" loading="lazy" /> : <span className="fotos-conv__sem">{m.estado === 'processando' ? 'Convertendo…' : 'Não foi possível converter'}</span>}
                   {m.tipo === 'video' && m.duracao !== null && <span className="fotos-conv__duracao">▶ {Math.round(m.duracao)}s</span>}
                 </a>
                 <div className="fotos-conv__corpo">

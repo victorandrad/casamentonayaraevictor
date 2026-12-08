@@ -1,5 +1,5 @@
 import { useState, type FormEvent, type ReactNode } from 'react';
-import { EstadoVazio, Icon } from '@nv/shared';
+import { EstadoVazio, Icon, Imagem } from '@nv/shared';
 import { errorMessage, formatBRL } from '@nv/shared/api';
 import { descreverTaxa, precoComTaxa, taxaDoPreco, type Taxa } from '@nv/shared/taxas';
 import { iconeDaCategoria } from '@nv/shared/categorias';
@@ -494,7 +494,7 @@ export function Presentes() {
             {(p) => (
               <li key={p.id} className="painel-presente">
                 <div className="painel-presente__foto">
-                  {p.fotoUrl ? <img src={p.fotoUrl} alt="" loading="lazy" /> : <Icon name="camera" size={26} />}
+                  {p.fotoUrl ? <Imagem src={p.fotoUrl} alt="" loading="lazy" /> : <Icon name="camera" size={26} />}
                 </div>
                 <div className="painel-presente__corpo">
                   <span className={`painel-presente__situacao is-${situacao(p).classe}`}>{situacao(p).texto}</span>
