@@ -1,0 +1,356 @@
+import { useState } from 'react';
+import qrcode from 'qrcode-generator';
+import { casamento, locais } from '@nv/shared';
+import type { ConvidadoAdmin } from '@nv/shared/types';
+import { inviteLink } from './adminApi';
+import { imprimirFolhaQr } from './QrConvite';
+import { Modal } from './Modal';
+
+// Printed stationery generated from the guest list: the invitation (A5, one per invite, with that
+// invite's QR code) and the envelope front (family name). Each opens a print window; "Salvar como PDF"
+// in the print dialog gives the file for the print shop. Same look as the site (branches, cream/rose,
+// Pinyon Script) and as design/impressos/convites.html.
+
+type Tipo = 'convites' | 'envelopes' | 'qr';
+type Grupo = 'todos' | 'recepcao' | 'cerimonia';
+
+const GRUPOS: Array<[Grupo, string, (c: ConvidadoAdmin) => boolean]> = [
+  ['todos', 'Todos', () => true],
+  ['recepcao', 'Cerimônia e recepção', (c) => c.recepcao],
+  ['cerimonia', 'Só cerimônia', (c) => !c.recepcao],
+];
+type Envelope = keyof typeof ENVELOPES;
+
+// Envelope sizes in mm (landscape). 16 × 22 cm is the usual one for a 15 × 21 cm invitation.
+const ENVELOPES = {
+  '22x16': { nome: '22 × 16 cm (convite 15 × 21)', largura: 220, altura: 160 },
+  c5: { nome: 'C5 · 22,9 × 16,2 cm', largura: 229, altura: 162 },
+  '25x18': { nome: '25 × 18 cm', largura: 250, altura: 180 },
+} as const;
+
+const escapar = (t: string) => t.replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]!);
+
+const FONTES =
+  'https://fonts.googleapis.com/css2?family=Libre+Caslon+Text:ital,wght@0,400;1,400&family=Jost:wght@400;500&family=Pinyon+Script&display=swap';
+
+// Same drawings as the site (packages/shared/src/ornaments.tsx).
+const SIMBOLOS = `<svg width="0" height="0" style="position:absolute" aria-hidden="true">
+  <symbol id="ramo" viewBox="0 0 200 200">
+    <g fill="none" stroke="currentColor" stroke-width="1.1" stroke-linecap="round">
+      <path d="M10 190C40 140 70 100 120 70S180 20 195 8"/>
+      <path d="M41 143c-14-4-24-14-26-28 14 2 24 12 26 28z"/><path d="M41 143c4-14 14-24 28-26-2 14-12 24-28 26z"/>
+      <path d="M76 103c-13-4-22-13-24-26 13 2 22 11 24 26z"/><path d="M76 103c4-13 13-22 26-24-2 13-11 22-26 24z"/>
+      <path d="M120 70c-11-5-18-14-19-26 12 3 19 12 19 26z"/><path d="M120 70c5-11 14-18 26-19-3 12-12 19-26 19z"/>
+      <path d="M158 43c-9-5-14-13-14-23 10 3 15 12 14 23z"/><path d="M158 43c5-9 13-14 23-14-3 10-12 15-23 14z"/>
+      <path d="M22 168c-8 2-15 0-20-6M180 23c3-6 3-12 0-17"/>
+    </g>
+    <g fill="currentColor">
+      <circle cx="58" cy="132" r="2.4"/><circle cx="64" cy="138" r="1.8"/><circle cx="100" cy="96" r="2.2"/>
+      <circle cx="140" cy="62" r="2"/><circle cx="146" cy="67" r="1.5"/>
+    </g>
+  </symbol>
+  <symbol id="ornamento" viewBox="0 0 220 24">
+    <g fill="none" stroke="currentColor" stroke-width="1">
+      <path d="M0 12h82M138 12h82"/>
+      <path d="M110 12c-5-6-12-8-20-6 5 5 12 7 20 6z"/><path d="M110 12c5-6 12-8 20-6-5 5-12 7-20 6z"/>
+      <path d="M110 12c-4 4-9 6-15 5M110 12c4 4 9 6 15 5"/>
+    </g>
+    <path d="M110 15.5s-3.6-2.3-3.6-4.8a1.9 1.9 0 0 1 3.6-.9 1.9 1.9 0 0 1 3.6.9c0 2.5-3.6 4.8-3.6 4.8z" fill="currentColor"/>
+    <circle cx="78" cy="12" r="1.2" fill="currentColor"/><circle cx="142" cy="12" r="1.2" fill="currentColor"/>
+  </symbol>
+</svg>`;
+
+const CORES = `
+  --cream: #fbf8f3; --rose: #c58a83; --rose-deep: #8f544e; --taupe: #a88f7e;
+  --text: #6b5e52; --ink: #43382f; --branch: #d1aaa0; --ornament: #c9ad9c;`;
+
+const AQUARELA = `
+  radial-gradient(40% 24% at 16% 14%, rgba(236, 200, 193, 0.55), transparent 70%),
+  radial-gradient(38% 22% at 86% 88%, rgba(236, 200, 193, 0.5), transparent 70%),
+  radial-gradient(34% 20% at 84% 10%, rgba(226, 214, 190, 0.55), transparent 70%),
+  radial-gradient(32% 18% at 16% 90%, rgba(226, 214, 190, 0.5), transparent 70%),
+  var(--cream)`;
+
+// QR as one vector path (sharp at any print size), with a 2-module quiet zone.
+function qrSvgPath(texto: string, classe: string) {
+  const qr = qrcode(0, 'M');
+  qr.addData(texto);
+  qr.make();
+  const n = qr.getModuleCount();
+  let d = '';
+  for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (qr.isDark(y, x)) d += `M${x} ${y}h1v1h-1z`;
+  return `<svg class="${classe}" viewBox="-2 -2 ${n + 4} ${n + 4}" shape-rendering="crispEdges" aria-hidden="true"><path fill="#43382f" d="${d}"/></svg>`;
+}
+
+// Crop marks around a trim area of w × h mm placed with `m` mm of margin on the page.
+function marcasDeCorte(w: number, h: number, m: number) {
+  const W = w + 2 * m;
+  const H = h + 2 * m;
+  const L = 7; // mark length, kept outside the bleed
+  const d = [
+    `M0 ${m}h${L}M${W - L} ${m}h${L}M0 ${H - m}h${L}M${W - L} ${H - m}h${L}`,
+    `M${m} 0v${L}M${W - m} 0v${L}M${m} ${H - L}v${L}M${W - m} ${H - L}v${L}`,
+  ].join('');
+  return `<svg class="corte" viewBox="0 0 ${W} ${H}" aria-hidden="true"><path d="${d}" stroke="#000" stroke-width=".15" fill="none"/></svg>`;
+}
+
+function abrirJanela(titulo: string, css: string, corpo: string) {
+  const janela = window.open('', '_blank');
+  if (!janela) {
+    alert('O navegador bloqueou a janela de impressão. Permita pop-ups para este site e tente de novo.');
+    return;
+  }
+  janela.document.write(`<!doctype html>
+<html lang="pt-BR"><head><meta charset="utf-8"><title>${escapar(titulo)} · ${casamento.noiva} & ${casamento.noivo}</title>
+<link rel="stylesheet" href="${FONTES}">
+<style>
+  :root {${CORES} }
+  * { box-sizing: border-box; }
+  html, body { margin: 0; }
+  body { -webkit-print-color-adjust: exact; print-color-adjust: exact; }
+  .folha { break-after: page; break-inside: avoid; position: relative; overflow: hidden; display: grid; place-items: center; background: #fff; }
+  .folha:last-child { break-after: auto; }
+  .corte { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
+  .fundo { position: absolute; inset: 0; overflow: hidden; }
+  .ramo { position: absolute; color: var(--branch); opacity: .8; }
+  .ramo--se { top: 0; left: 0; transform: rotate(180deg) scaleX(-1); }
+  .ramo--id { bottom: 0; right: 0; }
+  @media screen {
+    body { background: #e9e2d8; padding: 24px 0; }
+    .folha { margin: 0 auto 24px; box-shadow: 0 2px 14px rgba(67, 56, 47, .18); }
+  }
+  ${css}
+</style></head>
+<body>
+${SIMBOLOS}
+${corpo}
+<script>
+  // Print only after the web fonts are in, so the script lettering does not fall back.
+  window.onload = () => (document.fonts ? document.fonts.ready : Promise.resolve()).then(() => setTimeout(() => window.print(), 300));
+</script>
+</body></html>`);
+  janela.document.close();
+}
+
+// ---------- Invitation (A5 portrait) ----------
+
+export function imprimirConvites(convidados: ConvidadoAdmin[], { grafica }: { grafica: boolean }) {
+  const W = 148;
+  const H = 210;
+  const sangria = grafica ? 3 : 0;
+  const margem = grafica ? 13 : 0; // bleed + 10 mm for the crop marks
+  const pagW = W + 2 * margem;
+  const pagH = H + 2 * margem;
+  const { cerimonia } = locais;
+  const [, ...endereco] = cerimonia.linhas;
+  const [dia, mes, ano] = casamento.dataCurta.split(' · ');
+  const mesNome = new Date(2000, Number(mes) - 1, 1).toLocaleDateString('pt-BR', { month: 'long' });
+
+  const css = `
+  @page { size: ${pagW}mm ${pagH}mm; margin: 0; }
+  .folha { width: ${pagW}mm; height: ${pagH}mm; }
+  .convite { position: relative; width: ${W + 2 * sangria}mm; height: ${H + 2 * sangria}mm; background: ${AQUARELA}; }
+  .ramo--se { width: 30%; }
+  .ramo--id { width: 20%; }
+  .miolo { position: absolute; inset: ${sangria + 17}mm ${sangria + 14}mm ${sangria + 19}mm; display: flex; flex-direction: column; align-items: center; text-align: center; z-index: 2; }
+  .kicker { font-family: 'Jost', sans-serif; font-size: 7.5pt; letter-spacing: 1.8pt; text-transform: uppercase; color: var(--taupe); line-height: 1.7; margin: 0 0 4mm; }
+  .noivos { font-family: 'Pinyon Script', cursive; font-weight: 400; font-size: 46pt; line-height: .9; color: var(--ink); margin: 0; display: flex; flex-direction: column; align-items: center; }
+  .noivos .amp { font-size: .62em; line-height: .9; color: var(--rose); margin: 0 0 .5mm; }
+  .texto { font-family: 'Libre Caslon Text', serif; font-size: 9.5pt; line-height: 1.55; color: var(--text); margin: 4mm 0 0; }
+  .familia { font-family: 'Pinyon Script', cursive; font-size: 24pt; line-height: 1.1; color: var(--rose-deep); margin: 1mm 0; text-wrap: balance; }
+  .ornamento { width: 34mm; height: 4.5mm; color: var(--ornament); margin: 3mm 0 2mm; flex-shrink: 0; }
+  /* Which events the invite covers, between two hairlines; the reception ones get the rose fill. */
+  .evento { display: flex; align-items: center; gap: 3mm; width: 100%; margin: 0 0 4mm; font-family: 'Jost', sans-serif; font-size: 7pt; letter-spacing: 2pt; text-transform: uppercase; color: var(--rose-deep); }
+  .evento::before, .evento::after { content: ''; flex: 1; border-top: .25mm solid rgba(197, 138, 131, .5); }
+  .evento span { padding: 1.2mm 3.2mm; border: .25mm solid rgba(197, 138, 131, .6); border-radius: 10mm; }
+  .evento--recepcao span { background: rgba(236, 200, 193, .45); }
+  .quando { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4mm; width: 100%; }
+  .quando span { font-family: 'Jost', sans-serif; font-size: 8pt; letter-spacing: 2pt; text-transform: uppercase; color: var(--rose-deep); padding: 1.6mm 0; border-top: .25mm solid rgba(197, 138, 131, .5); border-bottom: .25mm solid rgba(197, 138, 131, .5); }
+  .quando .dia { font-family: 'Libre Caslon Text', serif; font-size: 22pt; letter-spacing: 0; color: var(--ink); border: 0; padding: 0; line-height: 1; }
+  .quando .dia small { display: block; font-family: 'Jost', sans-serif; font-size: 7.5pt; letter-spacing: 2pt; text-transform: uppercase; color: var(--taupe); margin-top: 1.2mm; }
+  .local { font-family: 'Libre Caslon Text', serif; font-size: 9pt; line-height: 1.55; color: var(--text); margin: 4mm 0 0; }
+  .local strong { font-weight: 400; font-style: italic; color: var(--ink); font-size: 10.5pt; }
+  .recepcao { font-family: 'Libre Caslon Text', serif; font-size: 9pt; line-height: 1.5; color: var(--text); margin: 2.6mm 0 0; }
+  .recepcao strong { font-weight: 400; font-style: italic; color: var(--rose-deep); font-size: 10.5pt; }
+  .traje { font-family: 'Jost', sans-serif; font-size: 7pt; letter-spacing: 1.8pt; text-transform: uppercase; color: var(--taupe); margin: 2.4mm 0 0; }
+  .rsvp { margin-top: auto; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5mm; width: 100%; padding: 3.5mm 4mm; border: .25mm solid rgba(197, 138, 131, .45); border-radius: 3mm; background: rgba(255, 255, 255, .55); text-align: left; }
+  .rsvp__titulo { font-family: 'Pinyon Script', cursive; font-size: 17pt; line-height: 1; color: var(--ink); margin: 0 0 1.4mm; }
+  .rsvp__texto { font-family: 'Libre Caslon Text', serif; font-size: 7.8pt; line-height: 1.5; color: var(--text); margin: 0; }
+  .rsvp__texto strong { font-weight: 400; color: var(--rose-deep); }
+  .rsvp__meta { font-family: 'Jost', sans-serif; font-size: 6.5pt; letter-spacing: 1.2pt; text-transform: uppercase; color: var(--taupe); margin: 1.8mm 0 0; line-height: 1.6; }
+  .qr { width: 27mm; height: 27mm; display: block; background: #fff; border-radius: 1mm; }`;
+
+  const paginas = convidados
+    .map((c) => {
+      const pessoas = c.limiteAcompanhantes + 1;
+      return `
+<div class="folha"><div class="convite">
+  <div class="fundo">
+    <svg class="ramo ramo--se" viewBox="0 0 200 200"><use href="#ramo"/></svg>
+    <svg class="ramo ramo--id" viewBox="0 0 200 200"><use href="#ramo"/></svg>
+  </div>
+  <div class="miolo">
+    <p class="kicker">Com a bênção de Deus<br>e de nossas famílias</p>
+    <h1 class="noivos"><span>${casamento.noiva}</span><span class="amp">&amp;</span><span>${casamento.noivo}</span></h1>
+    <p class="texto">convidam com alegria</p>
+    <p class="familia">${escapar(c.nome)}</p>
+    <p class="texto" style="margin-top:0">${c.recepcao ? 'para a cerimônia religiosa e a recepção<br>do seu casamento' : 'para a cerimônia religiosa do seu casamento'}</p>
+    <svg class="ornamento" viewBox="0 0 220 24"><use href="#ornamento"/></svg>
+    <p class="evento${c.recepcao ? ' evento--recepcao' : ''}"><span>${c.recepcao ? 'Cerimônia e recepção' : 'Cerimônia religiosa'}</span></p>
+    <div class="quando">
+      <span>${casamento.diaSemana}</span>
+      <span class="dia">${dia}<small>${mesNome} · ${ano}</small></span>
+      <span>${cerimonia.horario}</span>
+    </div>
+    <p class="local"><strong>${escapar(cerimonia.nome)}</strong><br>${endereco.map(escapar).join('<br>')}</p>
+    ${c.recepcao ? '<p class="recepcao"><strong>Recepção</strong> logo após a cerimônia<br>O endereço está no seu convite online.</p>' : ''}
+    <p class="traje">Traje esporte fino</p>
+    <div class="rsvp">
+      <div>
+        <p class="rsvp__titulo">Confirme sua presença</p>
+        <p class="rsvp__texto">Aponte a câmera do celular para o código até <strong>${escapar(casamento.rsvpAte).replace(/ /g, '&nbsp;')}</strong>.</p>
+        <p class="rsvp__meta">${pessoas === 1 ? 'Convite individual' : `Convite para ${pessoas} pessoas`} · ${escapar(c.codigo)}</p>
+      </div>
+      ${qrSvgPath(inviteLink(c.codigo), 'qr')}
+    </div>
+  </div>
+</div>${grafica ? marcasDeCorte(W, H, margem) : ''}</div>`;
+    })
+    .join('');
+
+  abrirJanela(`Convites (${convidados.length})`, css, paginas);
+}
+
+// ---------- Envelope front (landscape) ----------
+
+export function imprimirEnvelopes(convidados: ConvidadoAdmin[], { tamanho }: { tamanho: Envelope }) {
+  const { largura: W, altura: H } = ENVELOPES[tamanho];
+  const css = `
+  @page { size: ${W}mm ${H}mm; margin: 0; }
+  .folha { width: ${W}mm; height: ${H}mm; }
+  .envelope { position: relative; width: 100%; height: 100%; background: ${AQUARELA}; }
+  .ramo--se { width: 17%; }
+  .ramo--id { width: 17%; }
+  .frente { position: absolute; inset: 16mm 24mm; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; z-index: 2; }
+  .para { font-family: 'Jost', sans-serif; font-size: 8pt; letter-spacing: 2.4pt; text-transform: uppercase; color: var(--taupe); margin: 0 0 3mm; }
+  .nome { font-family: 'Pinyon Script', cursive; font-weight: 400; font-size: 34pt; line-height: 1.1; color: var(--ink); margin: 0; text-wrap: balance; max-width: 100%; }
+  .ornamento { width: 40mm; height: 5mm; color: var(--ornament); margin: 5mm 0 0; }
+  .remetente { position: absolute; left: 0; right: 0; bottom: 10mm; text-align: center; z-index: 2; }
+  .remetente__nomes { font-family: 'Pinyon Script', cursive; font-size: 15pt; color: var(--rose-deep); margin: 0; line-height: 1; }
+  .remetente__data { font-family: 'Jost', sans-serif; font-size: 6.5pt; letter-spacing: 2pt; color: var(--taupe); margin: 1.2mm 0 0; }`;
+
+  const paginas = convidados
+    .map(
+      (c) => `
+<div class="folha"><div class="envelope">
+  <div class="fundo">
+    <svg class="ramo ramo--se" viewBox="0 0 200 200"><use href="#ramo"/></svg>
+    <svg class="ramo ramo--id" viewBox="0 0 200 200"><use href="#ramo"/></svg>
+  </div>
+  <div class="frente">
+    <p class="para">Com carinho, para</p>
+    <p class="nome">${escapar(c.nome)}</p>
+    <svg class="ornamento" viewBox="0 0 220 24"><use href="#ornamento"/></svg>
+  </div>
+  <div class="remetente">
+    <p class="remetente__nomes">${casamento.noiva} &amp; ${casamento.noivo}</p>
+    <p class="remetente__data">${casamento.dataCurta}</p>
+  </div>
+</div></div>`,
+    )
+    .join('');
+
+  abrirJanela(`Envelopes (${convidados.length})`, css, paginas);
+}
+
+// ---------- Choice dialog ----------
+
+export function ImpressosModal({ convidados: todos, filtrado, onFechar }: { convidados: ConvidadoAdmin[]; filtrado: boolean; onFechar: () => void }) {
+  const [tipo, setTipo] = useState<Tipo>('convites');
+  const [grafica, setGrafica] = useState(true);
+  const [tamanho, setTamanho] = useState<Envelope>('22x16');
+  const [grupo, setGrupo] = useState<Grupo>('todos');
+  const convidados = todos.filter(GRUPOS.find(([id]) => id === grupo)![2]);
+  const n = convidados.length;
+
+  const imprimir = () => {
+    if (tipo === 'convites') imprimirConvites(convidados, { grafica });
+    else if (tipo === 'envelopes') imprimirEnvelopes(convidados, { tamanho });
+    else imprimirFolhaQr(convidados);
+    onFechar();
+  };
+
+  const opcoes: Array<[Tipo, string, string]> = [
+    ['convites', 'Convites', 'Um convite A5 (14,8 × 21 cm) por família, com o QR Code do convite dela para confirmar presença.'],
+    ['envelopes', 'Envelopes', 'A frente do envelope com o nome da família, para imprimir direto no envelope.'],
+    ['qr', 'Folha de QR Codes', 'Só os QR Codes com nome e código, vários por folha A4.'],
+  ];
+
+  return (
+    <Modal
+      titulo="Imprimir"
+      subtitulo={`${n} convite${n === 1 ? '' : 's'}${filtrado ? ' (os da busca e do filtro atuais)' : ''}. No diálogo de impressão, escolha “Salvar como PDF” para mandar à gráfica.`}
+      onFechar={onFechar}
+      rodape={
+        <>
+          <button type="button" className="nv-btn-ghost" onClick={onFechar}>
+            Cancelar
+          </button>
+          <button type="button" className="nv-btn" onClick={imprimir} disabled={n === 0}>
+            Abrir para imprimir
+          </button>
+        </>
+      }
+    >
+      <label className="nv-label" htmlFor="impresso-grupo">
+        Quais convites
+      </label>
+      <select id="impresso-grupo" className="nv-input painel-select" value={grupo} onChange={(e) => setGrupo(e.target.value as Grupo)}>
+        {GRUPOS.map(([id, rotulo, filtro]) => (
+          <option key={id} value={id}>
+            {rotulo} · {todos.filter(filtro).length}
+          </option>
+        ))}
+      </select>
+      <p className="painel-hint">Os convites de cerimônia e recepção trazem a recepção no texto e uma faixa rosada; os só de cerimônia, não. Imprimir cada grupo à parte ajuda a não trocar na hora de envelopar.</p>
+
+      <div className="painel-impressos" role="radiogroup" aria-label="O que imprimir">
+        {opcoes.map(([id, titulo, descricao]) => (
+          <label key={id} className={tipo === id ? 'painel-impresso is-active' : 'painel-impresso'}>
+            <input type="radio" name="impresso" value={id} checked={tipo === id} onChange={() => setTipo(id)} />
+            <span>
+              <strong>{titulo}</strong>
+              <small>{descricao}</small>
+            </span>
+          </label>
+        ))}
+      </div>
+
+      {tipo === 'convites' && (
+        <label className="painel-checkbox">
+          <input type="checkbox" checked={grafica} onChange={(e) => setGrafica(e.target.checked)} />
+          <span>
+            Sangria e marcas de corte (para gráfica)
+            <small>Deixa 3 mm de fundo além do corte e marca onde cortar. Desmarque para imprimir em casa, direto em papel A5.</small>
+          </span>
+        </label>
+      )}
+
+      {tipo === 'envelopes' && (
+        <>
+          <label className="nv-label" htmlFor="envelope-tamanho">
+            Tamanho do envelope
+          </label>
+          <select id="envelope-tamanho" className="nv-input painel-select" value={tamanho} onChange={(e) => setTamanho(e.target.value as Envelope)}>
+            {Object.entries(ENVELOPES).map(([id, e]) => (
+              <option key={id} value={id}>
+                {e.nome}
+              </option>
+            ))}
+          </select>
+          <p className="painel-hint">Na impressora, escolha o mesmo tamanho de papel e a orientação paisagem.</p>
+        </>
+      )}
+    </Modal>
+  );
+}

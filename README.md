@@ -27,7 +27,7 @@ O site do nosso casamento: convite, confirmação de presença, lista de present
 | | Para os convidados | Para os noivos (painel) |
 | --- | --- | --- |
 | 🗺️ | **Abertura "Mapa do Maroto"**: o folheto se desdobra em sanfona, pegadas com fitas andam pelos corredores até a igreja | |
-| 💌 | **Confirmação de presença** pelo código ou QR Code do convite | Convidados, link de WhatsApp, QR Codes para imprimir |
+| 💌 | **Confirmação de presença** pelo código ou QR Code do convite | Convidados, link de WhatsApp, convites e envelopes para imprimir |
 | 🎁 | **Lista de presentes** com carrinho, **Pix e cartão em até 12x** pelo Mercado Pago | Presentes e categorias com arrastar e soltar; recebidos com taxa real |
 | 📷 | **Álbum de fotos retrô** que abre como um livro, com páginas virando | Envio de fotos, legendas, momentos e ordem |
 | 💬 | **Mural de recados** | Moderação dos recados |
@@ -155,7 +155,14 @@ Upload de JPG, PNG, WebP ou HEIC até 10 MB. A API re-codifica com `sharp` (até
 | `/#scanner` | o leitor de QR da portaria (câmera do celular) |
 | `/#mapa` | a abertura do mapa de novo |
 
-No painel, cada convidado tem o botão **QR Code** (PNG em alta ou impressão) e a aba Convidados tem **Imprimir QR Codes**: uma folha A4 com QR, nome e código de todos os convites filtrados.
+No painel, cada convidado tem o botão **QR Code** (PNG em alta ou impressão) e a aba Convidados tem **Imprimir convites e envelopes**, que vale para os convites da busca e do filtro atuais:
+
+- **Convites:** um A5 (14,8 × 21 cm) por família, no estilo do site, com o nome, data, local e o QR Code do convite. Os de **cerimônia e recepção** dizem isso no texto, têm uma faixa rosada “Cerimônia e recepção” e a linha da recepção; os de **só cerimônia** têm a faixa “Cerimônia religiosa”, sem recepção. Opção de sangria de 3 mm e marcas de corte para a gráfica.
+- **Quais convites:** todos, só os de cerimônia e recepção ou só os de cerimônia, para imprimir e envelopar cada grupo à parte.
+- **Envelopes:** a frente com o nome da família e o remetente, em 22 × 16 cm, C5 ou 25 × 18 cm, para imprimir direto no envelope.
+- **Folha de QR Codes:** QR, nome e código de vários convites numa folha A4.
+
+Cada opção abre uma janela de impressão; “Salvar como PDF” gera o arquivo para a gráfica.
 
 O **endereço da recepção** não fica no código do site: a API só o envia junto com convites marcados como **Convidado também para a recepção** (no cadastro do convite). Quem abre o link ou digita um desses códigos vê a recepção na página, e o código fica salvo no navegador para as próximas visitas; os demais veem só a cerimônia.
 
@@ -452,7 +459,7 @@ O token é um token do Acesso do Claude como qualquer outro: não expira, mas po
 - [ ] Reputação do e-mail em https://www.mail-tester.com
 - [ ] Fotos e legendas do álbum no painel
 - [ ] Marcar no painel os convites que vão à recepção (só eles veem o endereço)
-- [ ] Convites com QR Code impressos (aba Convidados → **Imprimir QR Codes**)
+- [ ] Convites com QR Code impressos (aba Convidados → **Imprimir convites e envelopes**)
 - [ ] Testar a portaria (`/#scanner`) num celular, no local
 - [ ] Backup do banco e das fotos
 

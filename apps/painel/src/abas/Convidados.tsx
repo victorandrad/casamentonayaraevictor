@@ -5,7 +5,8 @@ import type { ConvidadoAdmin, ConvidadoInput } from '@nv/shared/types';
 import { adminApi, copyText, formatDate, inviteLink, whatsappLink } from '../adminApi';
 import { useLoad } from '../useLoad';
 import { Paginacao, usePaginacao } from '../Paginacao';
-import { imprimirFolhaQr, QrConviteModal } from '../QrConvite';
+import { QrConviteModal } from '../QrConvite';
+import { ImpressosModal } from '../Impressos';
 import { ConfirmarModal, Modal } from '../Modal';
 
 const carregar = () => adminApi<ConvidadoAdmin[]>('/admin/convidados');
@@ -157,6 +158,7 @@ export function Convidados() {
   const [excluindo, setExcluindo] = useState<ConvidadoAdmin | null>(null);
   const [copiado, setCopiado] = useState<number | null>(null);
   const [qrDe, setQrDe] = useState<ConvidadoAdmin | null>(null);
+  const [imprimindo, setImprimindo] = useState(false);
 
   const visiveis = useMemo(() => {
     const termo = busca.trim().toLowerCase();
@@ -197,8 +199,8 @@ export function Convidados() {
         <div className="painel-head-acoes">
           {convidados && convidados.length > 0 && (
             <>
-              <button className="nv-btn-ghost" onClick={() => imprimirFolhaQr(visiveis)}>
-                Imprimir QR Codes
+              <button className="nv-btn-ghost" onClick={() => setImprimindo(true)}>
+                Imprimir convites e envelopes
               </button>
               <button className="nv-btn-ghost" onClick={() => exportarCsv(visiveis)}>
                 Exportar planilha
@@ -337,6 +339,9 @@ export function Convidados() {
         />
       )}
       {qrDe && <QrConviteModal convidado={qrDe} onFechar={() => setQrDe(null)} />}
+      {imprimindo && (
+        <ImpressosModal convidados={visiveis} filtrado={visiveis.length !== (convidados?.length ?? 0)} onFechar={() => setImprimindo(false)} />
+      )}
     </section>
   );
 }
