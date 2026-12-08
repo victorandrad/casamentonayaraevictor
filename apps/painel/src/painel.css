@@ -792,3 +792,5 @@
 .painel-impresso input { width: 18px; height: 18px; margin: 2px 0 0; accent-color: var(--nv-rose-dark); color-scheme: light; flex-shrink: 0; }
 .painel-impresso strong { display: block; font-weight: 500; color: var(--nv-ink); }
 .painel-impresso small { display: block; margin-top: 4px; font-size: 13px; color: var(--nv-muted); line-height: 1.5; }
+.painel-impressos__grafica { margin: 4px 0 18px; padding: 12px 14px; border-radius: 12px; background: var(--nv-blush-soft); }
+.painel-impressos__grafica strong { font-weight: 500; color: var(--nv-ink); }

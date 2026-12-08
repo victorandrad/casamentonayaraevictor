@@ -162,7 +162,7 @@ No painel, cada convidado tem o botão **QR Code** (PNG em alta ou impressão) e
 - **Envelopes:** a frente com o nome da família e o remetente, em 22 × 16 cm, C5 ou 25 × 18 cm, para imprimir direto no envelope.
 - **Folha de QR Codes:** QR, nome e código de vários convites numa folha A4.
 
-Cada opção abre uma janela de impressão; “Salvar como PDF” gera o arquivo para a gráfica.
+Cada opção abre uma janela de impressão; “Salvar como PDF” gera o arquivo para a gráfica. O PDF sai todo em vetor, inclusive o fundo em aquarela (desenhado em SVG com gradientes opacos multiplicados sobre o creme, porque o Chrome rasteriza gradientes transparentes a ~80 dpi), então imprime na resolução máxima de uma Konica Minolta bizhub ou similar. Ao salvar: margens “Nenhuma”, escala 100% e “Gráficos de plano de fundo” ligado.
 
 O **endereço da recepção** não fica no código do site: a API só o envia junto com convites marcados como **Convidado também para a recepção** (no cadastro do convite). Quem abre o link ou digita um desses códigos vê a recepção na página, e o código fica salvo no navegador para as próximas visitas; os demais veem só a cerimônia.
 

@@ -64,12 +64,28 @@ const CORES = `
   --cream: #fbf8f3; --rose: #c58a83; --rose-deep: #8f544e; --taupe: #a88f7e;
   --text: #6b5e52; --ink: #43382f; --branch: #d1aaa0; --ornament: #c9ad9c;`;
 
-const AQUARELA = `
-  radial-gradient(40% 24% at 16% 14%, rgba(236, 200, 193, 0.55), transparent 70%),
-  radial-gradient(38% 22% at 86% 88%, rgba(236, 200, 193, 0.5), transparent 70%),
-  radial-gradient(34% 20% at 84% 10%, rgba(226, 214, 190, 0.55), transparent 70%),
-  radial-gradient(32% 18% at 16% 90%, rgba(226, 214, 190, 0.5), transparent 70%),
-  var(--cream)`;
+// The watercolour background, drawn in vector so the PDF has no raster parts: Chrome rasterizes
+// see-through CSS gradients at screen resolution (~80 dpi on paper), which blurs on a press like the
+// Konica Minolta bizhub. Opaque gradients (tint → white) multiplied over the cream stay vector shadings.
+// Each blob is [x %, y %, radius-x % of width, radius-y % of height, tint]; the tints are the site's
+// rgba washes (rose / sand at 50–55 %) pre-mixed for multiply over the cream.
+const MANCHAS: Array<[number, number, number, number, string]> = [
+  [16, 14, 40, 24, '#f7e4e2'],
+  [86, 88, 38, 22, '#f7e6e4'],
+  [84, 10, 34, 20, '#f1efe0'],
+  [16, 90, 32, 18, '#f2eee3'],
+];
+
+function aquarela(W: number, H: number, espelhar = false) {
+  const id = `aq-${W}x${H}${espelhar ? 'e' : ''}`.replace(/\./g, '_');
+  const defs = MANCHAS.map(([x, y, rx, ry, cor], i) => {
+    const cx = ((espelhar ? 100 - x : x) / 100) * W;
+    const cy = (y / 100) * H;
+    return `<radialGradient id="${id}-${i}" gradientUnits="userSpaceOnUse" cx="0" cy="0" r="1" gradientTransform="translate(${cx} ${cy}) scale(${(rx / 100) * W} ${(ry / 100) * H})"><stop offset="0" stop-color="${cor}"/><stop offset=".7" stop-color="#fff"/></radialGradient>`;
+  }).join('');
+  const manchas = MANCHAS.map((_, i) => `<rect width="${W}" height="${H}" fill="url(#${id}-${i})" style="mix-blend-mode:multiply"/>`).join('');
+  return `<svg class="aquarela" viewBox="0 0 ${W} ${H}" preserveAspectRatio="none" aria-hidden="true"><defs>${defs}</defs><rect width="${W}" height="${H}" fill="#fbf8f3"/>${manchas}</svg>`;
+}
 
 // QR as one vector path (sharp at any print size), with a 2-module quiet zone.
 function qrSvgPath(texto: string, classe: string) {
@@ -112,7 +128,8 @@ function abrirJanela(titulo: string, css: string, corpo: string) {
   .folha:last-child { break-after: auto; }
   .corte { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; }
   .fundo { position: absolute; inset: 0; overflow: hidden; }
-  .ramo { position: absolute; color: var(--branch); opacity: .8; }
+  .aquarela { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .ramo { position: absolute; color: #dab9b1; } /* = --branch at 80 % over the cream, without transparency */
   .ramo--se { top: 0; left: 0; transform: rotate(180deg) scaleX(-1); }
   .ramo--id { bottom: 0; right: 0; }
   @media screen {
@@ -149,9 +166,7 @@ export function imprimirConvites(convidados: ConvidadoAdmin[], { grafica }: { gr
   const css = `
   @page { size: ${pagW}mm ${pagH}mm; margin: 0; }
   .folha { width: ${pagW}mm; height: ${pagH}mm; }
-  .convite { position: relative; width: ${W + 2 * sangria}mm; height: ${H + 2 * sangria}mm; background: ${AQUARELA}; }
-  /* The back mirrors the front's watercolour and branches, so the sheet reads as one piece. */
-  .convite--verso { background: ${AQUARELA.replace(/at (\d+)% /g, (_, x) => `at ${100 - Number(x)}% `)}; }
+  .convite { position: relative; width: ${W + 2 * sangria}mm; height: ${H + 2 * sangria}mm; }
   .ramo--se { width: 30%; }
   .ramo--id { width: 20%; }
   .convite--verso .ramo--se { left: auto; right: 0; width: 20%; transform: rotate(180deg); }
@@ -194,7 +209,9 @@ export function imprimirConvites(convidados: ConvidadoAdmin[], { grafica }: { gr
   .site { font-family: 'Jost', sans-serif; font-size: 6.5pt; letter-spacing: 1.6pt; text-transform: uppercase; color: var(--taupe); margin: 3.5mm 0 0; }`;
 
   const corte = grafica ? marcasDeCorte(W, H, margem) : '';
-  const ramos = `<div class="fundo">
+  // The back mirrors the front's watercolour and branches, so the sheet reads as one piece.
+  const fundo = (espelhar: boolean) => `<div class="fundo">
+    ${aquarela(W + 2 * sangria, H + 2 * sangria, espelhar)}
     <svg class="ramo ramo--se" viewBox="0 0 200 200"><use href="#ramo"/></svg>
     <svg class="ramo ramo--id" viewBox="0 0 200 200"><use href="#ramo"/></svg>
   </div>`;
@@ -208,7 +225,7 @@ export function imprimirConvites(convidados: ConvidadoAdmin[], { grafica }: { gr
       const pessoas = c.limiteAcompanhantes + 1;
       const frente = `
 <div class="folha"><div class="convite convite--frente">
-  ${ramos}
+  ${fundo(false)}
   <div class="miolo">
     <p class="kicker">Com a bênção de Deus<br>e de nossas famílias</p>
     <h1 class="noivos"><span>${casamento.noiva}</span><span class="amp">&amp;</span><span>${casamento.noivo}</span></h1>
@@ -226,7 +243,7 @@ export function imprimirConvites(convidados: ConvidadoAdmin[], { grafica }: { gr
 </div>${corte}</div>`;
       const verso = `
 <div class="folha"><div class="convite convite--verso">
-  ${ramos}
+  ${fundo(true)}
   <div class="miolo">
     <div class="detalhes">
     <div class="bloco">
@@ -275,7 +292,7 @@ export function imprimirEnvelopes(convidados: ConvidadoAdmin[], { tamanho }: { t
   const css = `
   @page { size: ${W}mm ${H}mm; margin: 0; }
   .folha { width: ${W}mm; height: ${H}mm; }
-  .envelope { position: relative; width: 100%; height: 100%; background: ${AQUARELA}; }
+  .envelope { position: relative; width: 100%; height: 100%; }
   .ramo--se { width: 17%; }
   .ramo--id { width: 17%; }
   .frente { position: absolute; inset: 16mm 24mm; display: flex; flex-direction: column; align-items: center; justify-content: center; text-align: center; z-index: 2; }
@@ -291,6 +308,7 @@ export function imprimirEnvelopes(convidados: ConvidadoAdmin[], { tamanho }: { t
       (c) => `
 <div class="folha"><div class="envelope">
   <div class="fundo">
+    ${aquarela(W, H)}
     <svg class="ramo ramo--se" viewBox="0 0 200 200"><use href="#ramo"/></svg>
     <svg class="ramo ramo--id" viewBox="0 0 200 200"><use href="#ramo"/></svg>
   </div>
@@ -381,6 +399,14 @@ export function ImpressosModal({ convidados: todos, filtrado, onFechar }: { conv
             <small>Deixa 3 mm de fundo além do corte e marca onde cortar. Desmarque para imprimir em casa, direto em papel A5, com “Frente e verso” virando na borda longa.</small>
           </span>
         </label>
+      )}
+
+      {tipo !== 'qr' && (
+        <div className="painel-hint painel-impressos__grafica">
+          <strong>Para a gráfica (Konica Minolta bizhub e similares):</strong> o PDF sai todo em vetor (textos, ramos, fundo e QR Code),
+          então imprime na resolução máxima da máquina, sem perder nitidez. Ao salvar o PDF, use margens “Nenhuma”, escala 100% e
+          “Gráficos de plano de fundo” ligado. Na impressora, “Tamanho real”{tipo === 'convites' ? ' e frente e verso virando na borda longa' : ''}.
+        </div>
       )}
 
       {tipo === 'envelopes' && (
