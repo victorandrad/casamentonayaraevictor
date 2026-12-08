@@ -8,6 +8,7 @@ import { Paginacao, usePaginacao } from '../Paginacao';
 import { QrConviteModal } from '../QrConvite';
 import { ImpressosModal } from '../Impressos';
 import { ConfirmarModal, Modal } from '../Modal';
+import { ListaSkeleton } from '../Esqueletos';
 
 const carregar = () => adminApi<ConvidadoAdmin[]>('/admin/convidados');
 const LIMITES = [0, 1, 2, 3, 4, 5, 6];
@@ -242,7 +243,7 @@ export function Convidados() {
         </div>
       </div>
 
-      {!convidados && !erro && <p className="painel-empty">Carregando…</p>}
+      {!convidados && !erro && <ListaSkeleton rotulo="Carregando convidados…" linhas={6} />}
       {convidados?.length === 0 && (
         <EstadoVazio
           icon="envelope"

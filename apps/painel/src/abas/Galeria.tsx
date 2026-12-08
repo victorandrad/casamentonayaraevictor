@@ -10,6 +10,7 @@ import { adminApi, enviarFoto } from '../adminApi';
 import { useLoad } from '../useLoad';
 import { ConfirmarModal, Modal } from '../Modal';
 import { FotoUpload } from '../FotoUpload';
+import { GradeSkeleton } from '../Esqueletos';
 
 const carregar = () => adminApi<FotoGaleria[]>('/admin/galeria');
 const LIMITE_MB = 10;
@@ -303,7 +304,7 @@ export function Galeria() {
           {erro}
         </p>
       )}
-      {!fotos && !erro && <p className="painel-empty">Carregando…</p>}
+      {!fotos && !erro && <GradeSkeleton />}
       {fotos?.length === 0 && (
         <EstadoVazio
           icon="camera"

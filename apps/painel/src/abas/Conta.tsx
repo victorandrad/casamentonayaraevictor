@@ -5,6 +5,7 @@ import type { ConviteEnviado, Usuario, UsuarioPainel } from '@nv/shared/types';
 import { adminApi, copyText, formatDate } from '../adminApi';
 import { useLoad } from '../useLoad';
 import { ConfirmarModal, Modal } from '../Modal';
+import { ListaSkeleton } from '../Esqueletos';
 
 const SENHA_MINIMA = 10;
 const carregarUsuarios = () => adminApi<UsuarioPainel[]>('/admin/usuarios');
@@ -247,7 +248,7 @@ function Usuarios({ usuario }: { usuario: Usuario }) {
           {erro}
         </p>
       )}
-      {!lista && !erro && <p className="painel-empty">Carregando…</p>}
+      {!lista && !erro && <ListaSkeleton linhas={3} />}
       {lista && lista.length <= 1 && (
         <EstadoVazio compacto icon="envelope" titulo="Só você tem acesso">
           Convide quem vai ajudar a cuidar do site: a pessoa recebe um e-mail para criar a senha.

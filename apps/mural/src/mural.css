@@ -43,6 +43,11 @@
   margin: 0;
 }
 .recados-error { font-size: 13px; color: var(--nv-rose-dark); margin: -4px 0 14px; }
+.recados-skeleton { display: flex; flex-direction: column; gap: 16px; }
+.recados-item--skeleton { display: flex; flex-direction: column; gap: 10px; }
+.recados-item--skeleton::before { opacity: .35; }
+.recados-skeleton__linha { height: 15px; }
+.recados-skeleton__autor { width: 120px; height: 11px; margin-top: 6px; }
 .recados-empty {
   text-align: center;
   font-family: var(--nv-serif);

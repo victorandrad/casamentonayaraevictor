@@ -11,6 +11,7 @@ import { FotoUpload } from '../FotoUpload';
 import { ConfirmarModal, Modal } from '../Modal';
 import { CategoriaModal, ExcluirCategoriaModal } from './Categorias';
 import { OrganizarLista } from './OrganizarLista';
+import { ListaSkeleton } from '../Esqueletos';
 
 const carregar = () => adminApi<Presente[]>('/admin/presentes');
 const carregarConfig = () => adminApi<Configuracoes>('/admin/configuracoes');
@@ -432,7 +433,7 @@ export function Presentes() {
           {erro || erroCategorias}
         </p>
       )}
-      {(!presentes || !categorias) && !erro && !erroCategorias && <p className="painel-empty">Carregando…</p>}
+      {(!presentes || !categorias) && !erro && !erroCategorias && <ListaSkeleton foto rotulo="Carregando presentes…" linhas={6} />}
 
       {categorias?.length === 0 && (
         <EstadoVazio

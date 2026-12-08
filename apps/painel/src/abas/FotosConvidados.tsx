@@ -7,6 +7,7 @@ import { useLoad } from '../useLoad';
 import { Paginacao, usePaginacao } from '../Paginacao';
 import { ConfirmarModal } from '../Modal';
 import { baixarPng, qrSvg } from '../QrConvite';
+import { GradeSkeleton } from '../Esqueletos';
 
 const carregar = () => adminApi<FotosConvidadosAdmin>('/admin/fotos-convidados');
 const linkFotos = () => `${location.origin}/fotos`;
@@ -133,7 +134,7 @@ export function FotosConvidados() {
           {erro}
         </p>
       )}
-      {!data && !erro && <p className="painel-empty">Carregando…</p>}
+      {!data && !erro && <GradeSkeleton />}
 
       {data && (
         <div className="fotos-conv__topo">

@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { EstadoVazio, SectionHeader } from '@nv/shared';
+import { Carregando, EstadoVazio, SectionHeader, Skeleton } from '@nv/shared';
 import { api, errorMessage } from '@nv/shared/api';
 import type { Recado, RecadoInput } from '@nv/shared/types';
 import './mural.css';
@@ -72,7 +72,17 @@ export default function Recados() {
           </button>
         </form>
         <div className="recados-list">
-          {carregando && <p className="recados-empty">Carregando recados…</p>}
+          {carregando && (
+            <Carregando rotulo="Carregando recados…" className="recados-skeleton">
+              {[92, 74, 84].map((largura, i) => (
+                <div key={i} className="recados-item recados-item--skeleton">
+                  <Skeleton className="recados-skeleton__linha" style={{ width: `${largura}%` }} />
+                  <Skeleton className="recados-skeleton__linha" style={{ width: `${largura - 30}%` }} />
+                  <Skeleton className="recados-skeleton__autor" />
+                </div>
+              ))}
+            </Carregando>
+          )}
           {!carregando && recados.length === 0 && !erro && (
             <EstadoVazio icon="envelope" titulo="O mural ainda está em branco">
               Seja o primeiro a deixar um recado de carinho para os noivos.

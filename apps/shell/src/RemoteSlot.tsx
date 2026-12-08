@@ -1,4 +1,5 @@
 import { Component, Suspense, type ComponentType, type LazyExoticComponent, type ReactNode } from 'react';
+import { SecaoSkeleton } from '@nv/shared';
 import { reportarErro } from './erros';
 
 class RemoteErrorBoundary extends Component<{ name: string; children: ReactNode }, { failed: boolean }> {
@@ -25,7 +26,7 @@ class RemoteErrorBoundary extends Component<{ name: string; children: ReactNode 
 export function RemoteSlot({ name, component: Remote }: { name: string; component: LazyExoticComponent<ComponentType> }) {
   return (
     <RemoteErrorBoundary name={name}>
-      <Suspense fallback={<div className="nv-remote-fallback">Carregando…</div>}>
+      <Suspense fallback={<SecaoSkeleton />}>
         <Remote />
       </Suspense>
     </RemoteErrorBoundary>

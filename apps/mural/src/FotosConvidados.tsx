@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { EstadoVazio, Icon, navegar } from '@nv/shared';
+import { Carregando, EstadoVazio, Icon, navegar, Skeleton } from '@nv/shared';
 import { errorMessage } from '@nv/shared/api';
 import type { FotosConvidados as Dados, MidiaConvidado } from '@nv/shared/types';
 import { carregarFotosConvidados, enviarArquivo, excluirMinha, formatarDuracao, minhas, nomeSalvo, salvarNome, tipoDoArquivo } from './envioFotos';
@@ -270,7 +270,13 @@ export default function FotosConvidados() {
             {erroLista}
           </p>
         )}
-        {!dados && !erroLista && <p className="fotos-pagina__carregando">Carregando…</p>}
+        {!dados && !erroLista && (
+          <Carregando rotulo="Carregando fotos…" className="fotos-grade">
+            {Array.from({ length: 12 }, (_, i) => (
+              <Skeleton key={i} className="fotos-grade__item fotos-grade__item--skeleton" />
+            ))}
+          </Carregando>
+        )}
 
         {dados && itens.length === 0 && (
           <EstadoVazio icon="camera" titulo="Nenhuma foto ainda">

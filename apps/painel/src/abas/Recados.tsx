@@ -6,6 +6,7 @@ import { adminApi, formatDate } from '../adminApi';
 import { useLoad } from '../useLoad';
 import { Paginacao, usePaginacao } from '../Paginacao';
 import { ConfirmarModal } from '../Modal';
+import { ListaSkeleton } from '../Esqueletos';
 
 const carregar = () => adminApi<RecadoAdmin[]>('/admin/recados');
 
@@ -37,7 +38,7 @@ export function Recados() {
           {erro}
         </p>
       )}
-      {!recados && !erro && <p className="painel-empty">Carregando…</p>}
+      {!recados && !erro && <ListaSkeleton rotulo="Carregando recados…" />}
       {recados?.length === 0 && (
         <EstadoVazio icon="envelope" titulo="Nenhum recado ainda">
           Quando os convidados deixarem recados no mural do site, eles aparecem aqui para vocês moderarem.

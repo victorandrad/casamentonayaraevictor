@@ -4,6 +4,7 @@ import type { AplicacaoMercadoPagoInput, ContaMercadoPago as Situacao, Credencia
 import { adminApi, formatDate } from './adminApi';
 import { useLoad } from './useLoad';
 import { ConfirmarModal } from './Modal';
+import { ListaSkeleton } from './Esqueletos';
 
 const carregar = () => adminApi<Situacao>('/admin/mercadopago');
 
@@ -309,7 +310,7 @@ export function ContaMercadoPago() {
           {erro}
         </p>
       )}
-      {!data && !erro && <p className="painel-hint">Carregando…</p>}
+      {!data && !erro && <ListaSkeleton linhas={1} />}
 
       {data && usandoCredenciais && (
         <FormCredenciais

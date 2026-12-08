@@ -794,3 +794,20 @@
 .painel-impresso small { display: block; margin-top: 4px; font-size: 13px; color: var(--nv-muted); line-height: 1.5; }
 .painel-impressos__grafica { margin: 4px 0 18px; padding: 12px 14px; border-radius: 12px; background: var(--nv-blush-soft); }
 .painel-impressos__grafica strong { font-weight: 500; color: var(--nv-ink); }
+
+/* Loading skeletons */
+.painel-item--skeleton { align-items: center; }
+.painel-item--skeleton .painel-item__main { display: flex; flex-direction: column; gap: 9px; }
+.painel-skeleton__foto { width: 56px; height: 56px; border-radius: 10px; flex-shrink: 0; }
+.painel-skeleton__titulo { height: 16px; }
+.painel-skeleton__meta { height: 11px; }
+.painel-skeleton__acao { width: 64px; height: 12px; }
+.painel-skeleton__h2 { width: 280px; max-width: 70%; height: 26px; margin: 0 0 22px; border-radius: 8px; }
+.painel-skeleton__valor { width: 64px; height: 34px; margin-bottom: 8px; }
+.painel-skeleton__barra { height: 10px; border-radius: 999px; }
+.painel-skeleton__marca { width: 200px; height: 26px; }
+.painel-skeleton__botao { width: 150px; height: 36px; border-radius: 999px; }
+.painel-skeleton__aba { height: 34px; border-radius: 999px; flex-shrink: 0; }
+.painel-tabs--skeleton { gap: 10px; }
+.painel-grade-skeleton { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 12px; }
+.painel-grade-skeleton__item { aspect-ratio: 1; border-radius: 12px; }

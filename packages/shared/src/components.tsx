@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import type { CSSProperties, ReactNode } from 'react';
 import { Icon, Ornament, type IconName } from './ornaments';
 
 export function SectionHeader({ eyebrow, title, children }: { eyebrow: string; title: string; children?: ReactNode }) {
@@ -48,5 +48,33 @@ export function EstadoVazio({
       {children && <p className="nv-vazio__texto">{children}</p>}
       {acao && <div className="nv-vazio__acao">{acao}</div>}
     </div>
+  );
+}
+
+// Loading placeholders: grey shapes in the layout of what is coming, with a soft shimmer
+// (still for prefers-reduced-motion). Screen readers hear the label once, not the shapes.
+export function Skeleton({ className = '', style }: { className?: string; style?: CSSProperties }) {
+  return <span className={`nv-skeleton ${className}`} style={style} aria-hidden="true" />;
+}
+
+export function Carregando({ rotulo = 'Carregando…', className = '', children }: { rotulo?: string; className?: string; children: ReactNode }) {
+  return (
+    <div className={className} role="status" aria-live="polite" aria-busy="true">
+      <span className="nv-sr-only">{rotulo}</span>
+      {children}
+    </div>
+  );
+}
+
+// A section still downloading (a microfrontend): eyebrow, title, two lines of text and a block.
+export function SecaoSkeleton() {
+  return (
+    <Carregando className="nv-skeleton-secao">
+      <Skeleton className="nv-skeleton-secao__eyebrow" />
+      <Skeleton className="nv-skeleton-secao__titulo" />
+      <Skeleton className="nv-skeleton-secao__linha" />
+      <Skeleton className="nv-skeleton-secao__linha nv-skeleton-secao__linha--curta" />
+      <Skeleton className="nv-skeleton-secao__bloco" />
+    </Carregando>
   );
 }

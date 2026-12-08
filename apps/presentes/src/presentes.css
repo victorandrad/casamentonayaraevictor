@@ -32,6 +32,12 @@
 .presentes-card__price { font-family: var(--nv-serif); font-size: 20px; color: var(--nv-rose-deep); margin: 0; }
 .presentes-card__cta { margin-top: auto; padding: 11px; }
 
+.presentes-card--skeleton, .presentes-card--skeleton:hover { transform: none; box-shadow: none; border-color: var(--nv-border); }
+.presentes-card--skeleton { align-items: center; }
+.presentes-skeleton__nome { width: 78%; height: 18px; margin-top: 4px; }
+.presentes-skeleton__preco { width: 42%; height: 18px; }
+.presentes-skeleton__botao { width: 100%; height: 42px; border-radius: 999px; margin-top: 8px; }
+
 .presentes-status { text-align: center; font-family: var(--nv-serif); font-style: italic; color: var(--nv-taupe); }
 
 /* Card state when the gift is in the cart */

@@ -6,6 +6,7 @@ import { Login } from './Login';
 import { Dashboard } from './Dashboard';
 import { DefinirSenha, type ModoSenha } from './DefinirSenha';
 import './painel.css';
+import { PainelSkeleton } from './Esqueletos';
 
 type Estado =
   | { fase: 'verificando' }
@@ -64,7 +65,7 @@ export default function Painel() {
     if (depois) window.location.replace(depois);
   }, [depois]);
 
-  if (estado.fase === 'verificando' || depois) return <div className="painel-loading">Carregando…</div>;
+  if (estado.fase === 'verificando' || depois) return <PainelSkeleton />;
   if (estado.fase === 'senha') {
     return (
       <DefinirSenha

@@ -5,6 +5,7 @@ import type { PedidoAdmin, StatusPedido } from '@nv/shared/types';
 import { adminApi, formatDate } from '../adminApi';
 import { useLoad } from '../useLoad';
 import { Paginacao, usePaginacao } from '../Paginacao';
+import { ListaSkeleton } from '../Esqueletos';
 
 const carregar = () => adminApi<PedidoAdmin[]>('/admin/pedidos');
 
@@ -179,7 +180,7 @@ export function Recebidos() {
         </div>
       )}
 
-      {!pedidos && !erro && <p className="painel-empty">Carregando…</p>}
+      {!pedidos && !erro && <ListaSkeleton rotulo="Carregando presentes recebidos…" />}
       {pedidos?.length === 0 && (
         <EstadoVazio icon="gift" titulo="Nenhum presente recebido ainda">
           Quando um convidado presentear vocês pelo site, o pagamento aparece aqui com valores, taxas e recibo.

@@ -92,6 +92,7 @@
   cursor: pointer;
 }
 .fotos-grade__item img { width: 100%; height: 100%; object-fit: cover; transition: transform 0.5s var(--nv-ease); }
+.fotos-grade__item--skeleton { cursor: default; }
 .fotos-grade__item:hover img { transform: scale(1.04); }
 .fotos-grade__item:focus-visible { outline: 2px solid var(--nv-rose); outline-offset: 2px; }
 .fotos-grade__video {

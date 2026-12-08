@@ -3,6 +3,7 @@ import { formatBRL } from '@nv/shared/api';
 import type { Resumo as ResumoData } from '@nv/shared/types';
 import { adminApi } from '../adminApi';
 import { useLoad } from '../useLoad';
+import { ResumoSkeleton } from '../Esqueletos';
 
 const carregar = () => adminApi<ResumoData>('/admin/resumo');
 
@@ -10,7 +11,7 @@ export function Resumo({ onIr }: { onIr: (aba: 'convidados' | 'recados' | 'prese
   const { data, erro } = useLoad(carregar);
 
   if (erro) return <p className="painel-alert">{erro}</p>;
-  if (!data) return <p className="painel-empty">Carregando…</p>;
+  if (!data) return <ResumoSkeleton />;
 
   const taxa = data.convidados ? Math.round((data.responderam / data.convidados) * 100) : 0;
 

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { EstadoVazio, Icon, navegar, Placeholder, SectionHeader, type IconName } from '@nv/shared';
+import { Carregando, EstadoVazio, Icon, navegar, Placeholder, SectionHeader, Skeleton, type IconName } from '@nv/shared';
 import { errorMessage, formatBRL } from '@nv/shared/api';
 import { iconeDaCategoria } from '@nv/shared/categorias';
 import type { ListaPresentes, Presente } from '@nv/shared/types';
@@ -156,7 +156,18 @@ export default function Presentes() {
             <p className="nv-lead">Sua presença é o nosso maior presente. Aqui estão alguns itens que vão nos ajudar a começar.</p>
           )}
         </SectionHeader>
-        {!lista && !erro && <p className="presentes-status">Carregando a lista…</p>}
+        {!lista && !erro && (
+          <Carregando rotulo="Carregando a lista de presentes…" className="presentes-grid">
+            {Array.from({ length: 8 }, (_, i) => (
+              <div key={i} className="presentes-card presentes-card--skeleton">
+                <Skeleton className="presentes-card__photo" />
+                <Skeleton className="presentes-skeleton__nome" />
+                <Skeleton className="presentes-skeleton__preco" />
+                <Skeleton className="presentes-skeleton__botao" />
+              </div>
+            ))}
+          </Carregando>
+        )}
         {!lista && erro && (
           <EstadoVazio
             icon="gift"
