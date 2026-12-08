@@ -150,45 +150,65 @@ export function imprimirConvites(convidados: ConvidadoAdmin[], { grafica }: { gr
   @page { size: ${pagW}mm ${pagH}mm; margin: 0; }
   .folha { width: ${pagW}mm; height: ${pagH}mm; }
   .convite { position: relative; width: ${W + 2 * sangria}mm; height: ${H + 2 * sangria}mm; background: ${AQUARELA}; }
+  /* The back mirrors the front's watercolour and branches, so the sheet reads as one piece. */
+  .convite--verso { background: ${AQUARELA.replace(/at (\d+)% /g, (_, x) => `at ${100 - Number(x)}% `)}; }
   .ramo--se { width: 30%; }
   .ramo--id { width: 20%; }
-  .miolo { position: absolute; inset: ${sangria + 17}mm ${sangria + 14}mm ${sangria + 19}mm; display: flex; flex-direction: column; align-items: center; text-align: center; z-index: 2; }
-  .kicker { font-family: 'Jost', sans-serif; font-size: 7.5pt; letter-spacing: 1.8pt; text-transform: uppercase; color: var(--taupe); line-height: 1.7; margin: 0 0 4mm; }
-  .noivos { font-family: 'Pinyon Script', cursive; font-weight: 400; font-size: 46pt; line-height: .9; color: var(--ink); margin: 0; display: flex; flex-direction: column; align-items: center; }
-  .noivos .amp { font-size: .62em; line-height: .9; color: var(--rose); margin: 0 0 .5mm; }
-  .texto { font-family: 'Libre Caslon Text', serif; font-size: 9.5pt; line-height: 1.55; color: var(--text); margin: 4mm 0 0; }
-  .familia { font-family: 'Pinyon Script', cursive; font-size: 24pt; line-height: 1.1; color: var(--rose-deep); margin: 1mm 0; text-wrap: balance; }
-  .ornamento { width: 34mm; height: 4.5mm; color: var(--ornament); margin: 3mm 0 2mm; flex-shrink: 0; }
+  .convite--verso .ramo--se { left: auto; right: 0; width: 20%; transform: rotate(180deg); }
+  .convite--verso .ramo--id { right: auto; left: 0; width: 15%; transform: scaleX(-1); }
+  .miolo { position: absolute; inset: ${sangria + 16}mm ${sangria + 14}mm ${sangria + 16}mm; display: flex; flex-direction: column; align-items: center; text-align: center; z-index: 2; }
+  .convite--frente .miolo { justify-content: center; }
+
+  /* Front */
+  .kicker { font-family: 'Jost', sans-serif; font-size: 7.5pt; letter-spacing: 1.8pt; text-transform: uppercase; color: var(--taupe); line-height: 1.7; margin: 0 0 5mm; }
+  .noivos { font-family: 'Pinyon Script', cursive; font-weight: 400; font-size: 54pt; line-height: .9; color: var(--ink); margin: 0; display: flex; flex-direction: column; align-items: center; }
+  .noivos .amp { font-size: .58em; line-height: .9; color: var(--rose); margin: 0 0 .5mm; }
+  .texto { font-family: 'Libre Caslon Text', serif; font-size: 10pt; line-height: 1.55; color: var(--text); margin: 6mm 0 0; }
+  .familia { font-family: 'Pinyon Script', cursive; font-size: 27pt; line-height: 1.1; color: var(--rose-deep); margin: 1.5mm 0; text-wrap: balance; }
+  .ornamento { width: 36mm; height: 4.5mm; color: var(--ornament); margin: 5mm 0 3mm; flex-shrink: 0; }
   /* Which events the invite covers, between two hairlines; the reception ones get the rose fill. */
-  .evento { display: flex; align-items: center; gap: 3mm; width: 100%; margin: 0 0 4mm; font-family: 'Jost', sans-serif; font-size: 7pt; letter-spacing: 2pt; text-transform: uppercase; color: var(--rose-deep); }
+  .evento { display: flex; align-items: center; gap: 3mm; width: 100%; margin: 0 0 5mm; font-family: 'Jost', sans-serif; font-size: 7pt; letter-spacing: 2pt; text-transform: uppercase; color: var(--rose-deep); }
   .evento::before, .evento::after { content: ''; flex: 1; border-top: .25mm solid rgba(197, 138, 131, .5); }
   .evento span { padding: 1.2mm 3.2mm; border: .25mm solid rgba(197, 138, 131, .6); border-radius: 10mm; }
   .evento--recepcao span { background: rgba(236, 200, 193, .45); }
   .quando { display: grid; grid-template-columns: 1fr auto 1fr; align-items: center; gap: 4mm; width: 100%; }
   .quando span { font-family: 'Jost', sans-serif; font-size: 8pt; letter-spacing: 2pt; text-transform: uppercase; color: var(--rose-deep); padding: 1.6mm 0; border-top: .25mm solid rgba(197, 138, 131, .5); border-bottom: .25mm solid rgba(197, 138, 131, .5); }
-  .quando .dia { font-family: 'Libre Caslon Text', serif; font-size: 22pt; letter-spacing: 0; color: var(--ink); border: 0; padding: 0; line-height: 1; }
+  .quando .dia { font-family: 'Libre Caslon Text', serif; font-size: 24pt; letter-spacing: 0; color: var(--ink); border: 0; padding: 0; line-height: 1; }
   .quando .dia small { display: block; font-family: 'Jost', sans-serif; font-size: 7.5pt; letter-spacing: 2pt; text-transform: uppercase; color: var(--taupe); margin-top: 1.2mm; }
-  .local { font-family: 'Libre Caslon Text', serif; font-size: 9pt; line-height: 1.55; color: var(--text); margin: 4mm 0 0; }
-  .local strong { font-weight: 400; font-style: italic; color: var(--ink); font-size: 10.5pt; }
-  .recepcao { font-family: 'Libre Caslon Text', serif; font-size: 9pt; line-height: 1.5; color: var(--text); margin: 2.6mm 0 0; }
-  .recepcao strong { font-weight: 400; font-style: italic; color: var(--rose-deep); font-size: 10.5pt; }
-  .traje { font-family: 'Jost', sans-serif; font-size: 7pt; letter-spacing: 1.8pt; text-transform: uppercase; color: var(--taupe); margin: 2.4mm 0 0; }
-  .rsvp { margin-top: auto; display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5mm; width: 100%; padding: 3.5mm 4mm; border: .25mm solid rgba(197, 138, 131, .45); border-radius: 3mm; background: rgba(255, 255, 255, .55); text-align: left; }
-  .rsvp__titulo { font-family: 'Pinyon Script', cursive; font-size: 17pt; line-height: 1; color: var(--ink); margin: 0 0 1.4mm; }
-  .rsvp__texto { font-family: 'Libre Caslon Text', serif; font-size: 7.8pt; line-height: 1.5; color: var(--text); margin: 0; }
-  .rsvp__texto strong { font-weight: 400; color: var(--rose-deep); }
-  .rsvp__meta { font-family: 'Jost', sans-serif; font-size: 6.5pt; letter-spacing: 1.2pt; text-transform: uppercase; color: var(--taupe); margin: 1.8mm 0 0; line-height: 1.6; }
-  .qr { width: 27mm; height: 27mm; display: block; background: #fff; border-radius: 1mm; }`;
 
+  /* Back */
+  .detalhes { flex: 1; display: flex; flex-direction: column; justify-content: center; align-items: center; padding-bottom: 4mm; }
+  .bloco { margin: 0 0 6mm; }
+  .bloco__titulo { font-family: 'Pinyon Script', cursive; font-weight: 400; font-size: 22pt; line-height: 1; color: var(--ink); margin: 0 0 1.6mm; }
+  .bloco__quando { font-family: 'Jost', sans-serif; font-size: 7pt; letter-spacing: 1.8pt; text-transform: uppercase; color: var(--rose-deep); margin: 0 0 1.6mm; }
+  .bloco__texto { font-family: 'Libre Caslon Text', serif; font-size: 9pt; line-height: 1.55; color: var(--text); margin: 0; }
+  .bloco__texto strong { font-weight: 400; font-style: italic; color: var(--ink); font-size: 10pt; }
+  .bloco__nota { font-family: 'Libre Caslon Text', serif; font-style: italic; font-size: 8pt; line-height: 1.5; color: var(--taupe); margin: 1.4mm 0 0; }
+  .ornamento--verso { margin: 0; }
+  .rsvp { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5mm; width: 100%; padding: 4mm 4.5mm; border: .25mm solid rgba(197, 138, 131, .45); border-radius: 3mm; background: rgba(255, 255, 255, .55); text-align: left; }
+  .rsvp__titulo { font-family: 'Pinyon Script', cursive; font-size: 18pt; line-height: 1; color: var(--ink); margin: 0 0 1.6mm; }
+  .rsvp__texto { font-family: 'Libre Caslon Text', serif; font-size: 8pt; line-height: 1.5; color: var(--text); margin: 0; }
+  .rsvp__texto strong { font-weight: 400; color: var(--rose-deep); }
+  .rsvp__meta { font-family: 'Jost', sans-serif; font-size: 6.5pt; letter-spacing: 1.2pt; text-transform: uppercase; color: var(--taupe); margin: 2mm 0 0; line-height: 1.6; }
+  .qr { width: 32mm; height: 32mm; display: block; background: #fff; border-radius: 1mm; }
+  .site { font-family: 'Jost', sans-serif; font-size: 6.5pt; letter-spacing: 1.6pt; text-transform: uppercase; color: var(--taupe); margin: 3.5mm 0 0; }`;
+
+  const corte = grafica ? marcasDeCorte(W, H, margem) : '';
+  const ramos = `<div class="fundo">
+    <svg class="ramo ramo--se" viewBox="0 0 200 200"><use href="#ramo"/></svg>
+    <svg class="ramo ramo--id" viewBox="0 0 200 200"><use href="#ramo"/></svg>
+  </div>`;
+  const dataExtensa = `${casamento.diaSemana}, ${casamento.dataExtenso} · ${cerimonia.horario}`;
+
+  // Two pages per invitation, front then back, so the print shop (or a duplex printer, flipping on the
+  // long edge) puts them on the two sides of the same sheet. Both faces are centred on the page, so the
+  // crop marks line up front and back.
   const paginas = convidados
     .map((c) => {
       const pessoas = c.limiteAcompanhantes + 1;
-      return `
-<div class="folha"><div class="convite">
-  <div class="fundo">
-    <svg class="ramo ramo--se" viewBox="0 0 200 200"><use href="#ramo"/></svg>
-    <svg class="ramo ramo--id" viewBox="0 0 200 200"><use href="#ramo"/></svg>
-  </div>
+      const frente = `
+<div class="folha"><div class="convite convite--frente">
+  ${ramos}
   <div class="miolo">
     <p class="kicker">Com a bênção de Deus<br>e de nossas famílias</p>
     <h1 class="noivos"><span>${casamento.noiva}</span><span class="amp">&amp;</span><span>${casamento.noivo}</span></h1>
@@ -202,9 +222,34 @@ export function imprimirConvites(convidados: ConvidadoAdmin[], { grafica }: { gr
       <span class="dia">${dia}<small>${mesNome} · ${ano}</small></span>
       <span>${cerimonia.horario}</span>
     </div>
-    <p class="local"><strong>${escapar(cerimonia.nome)}</strong><br>${endereco.map(escapar).join('<br>')}</p>
-    ${c.recepcao ? '<p class="recepcao"><strong>Recepção</strong> logo após a cerimônia<br>O endereço está no seu convite online.</p>' : ''}
-    <p class="traje">Traje esporte fino</p>
+  </div>
+</div>${corte}</div>`;
+      const verso = `
+<div class="folha"><div class="convite convite--verso">
+  ${ramos}
+  <div class="miolo">
+    <div class="detalhes">
+    <div class="bloco">
+      <p class="bloco__titulo">Cerimônia</p>
+      <p class="bloco__quando">${escapar(dataExtensa)}</p>
+      <p class="bloco__texto"><strong>${escapar(cerimonia.nome)}</strong><br>${endereco.map(escapar).join('<br>')}</p>
+    </div>
+    ${
+      c.recepcao
+        ? `<div class="bloco">
+      <p class="bloco__titulo">Recepção</p>
+      <p class="bloco__quando">Logo após a cerimônia</p>
+      <p class="bloco__texto">O endereço está no seu convite online,<br>que se abre pelo código abaixo.</p>
+    </div>`
+        : ''
+    }
+    <div class="bloco">
+      <p class="bloco__titulo">Traje</p>
+      <p class="bloco__texto">Esporte fino</p>
+      <p class="bloco__nota">Pedimos que reservem o branco e o off-white para a noiva.</p>
+    </div>
+    <svg class="ornamento ornamento--verso" viewBox="0 0 220 24"><use href="#ornamento"/></svg>
+    </div>
     <div class="rsvp">
       <div>
         <p class="rsvp__titulo">Confirme sua presença</p>
@@ -213,8 +258,10 @@ export function imprimirConvites(convidados: ConvidadoAdmin[], { grafica }: { gr
       </div>
       ${qrSvgPath(inviteLink(c.codigo), 'qr')}
     </div>
+    <p class="site">${escapar(location.host)}</p>
   </div>
-</div>${grafica ? marcasDeCorte(W, H, margem) : ''}</div>`;
+</div>${corte}</div>`;
+      return frente + verso;
     })
     .join('');
 
@@ -281,7 +328,7 @@ export function ImpressosModal({ convidados: todos, filtrado, onFechar }: { conv
   };
 
   const opcoes: Array<[Tipo, string, string]> = [
-    ['convites', 'Convites', 'Um convite A5 (14,8 × 21 cm) por família, com o QR Code do convite dela para confirmar presença.'],
+    ['convites', 'Convites (frente e verso)', 'Um convite A5 (14,8 × 21 cm) por família, em duas páginas: a frente com o convite e o verso com local, traje e o QR Code para confirmar presença.'],
     ['envelopes', 'Envelopes', 'A frente do envelope com o nome da família, para imprimir direto no envelope.'],
     ['qr', 'Folha de QR Codes', 'Só os QR Codes com nome e código, vários por folha A4.'],
   ];
@@ -331,7 +378,7 @@ export function ImpressosModal({ convidados: todos, filtrado, onFechar }: { conv
           <input type="checkbox" checked={grafica} onChange={(e) => setGrafica(e.target.checked)} />
           <span>
             Sangria e marcas de corte (para gráfica)
-            <small>Deixa 3 mm de fundo além do corte e marca onde cortar. Desmarque para imprimir em casa, direto em papel A5.</small>
+            <small>Deixa 3 mm de fundo além do corte e marca onde cortar. Desmarque para imprimir em casa, direto em papel A5, com “Frente e verso” virando na borda longa.</small>
           </span>
         </label>
       )}

@@ -157,7 +157,7 @@ Upload de JPG, PNG, WebP ou HEIC até 10 MB. A API re-codifica com `sharp` (até
 
 No painel, cada convidado tem o botão **QR Code** (PNG em alta ou impressão) e a aba Convidados tem **Imprimir convites e envelopes**, que vale para os convites da busca e do filtro atuais:
 
-- **Convites:** um A5 (14,8 × 21 cm) por família, no estilo do site, com o nome, data, local e o QR Code do convite. Os de **cerimônia e recepção** dizem isso no texto, têm uma faixa rosada “Cerimônia e recepção” e a linha da recepção; os de **só cerimônia** têm a faixa “Cerimônia religiosa”, sem recepção. Opção de sangria de 3 mm e marcas de corte para a gráfica.
+- **Convites (frente e verso):** um A5 (14,8 × 21 cm) por família, no estilo do site, em duas páginas seguidas: a frente com os noivos, o nome da família e a data; o verso com cerimônia, recepção (só para quem vai), traje e o QR Code do convite. Na gráfica ou na impressora, frente e verso virando na borda longa. Os de **cerimônia e recepção** dizem isso no texto, têm uma faixa rosada “Cerimônia e recepção” e a linha da recepção; os de **só cerimônia** têm a faixa “Cerimônia religiosa”, sem recepção. Opção de sangria de 3 mm e marcas de corte para a gráfica.
 - **Quais convites:** todos, só os de cerimônia e recepção ou só os de cerimônia, para imprimir e envelopar cada grupo à parte.
 - **Envelopes:** a frente com o nome da família e o remetente, em 22 × 16 cm, C5 ou 25 × 18 cm, para imprimir direto no envelope.
 - **Folha de QR Codes:** QR, nome e código de vários convites numa folha A4.
