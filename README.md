@@ -380,13 +380,15 @@ Ele roda dentro do container da API: não há container novo nem nada para insta
 | --- | --- |
 | Resumo | `resumo` (convidados, respostas, recados, presentes recebidos e valores) |
 | Categorias | `listar_categorias`, `criar_categoria`, `editar_categoria`, `remover_categoria` |
-| Presentes | `listar_presentes`, `criar_presente`, `editar_presente`, `remover_presente`, `marcar_dado_fora_do_site`, `botoes_presentear` |
+| Presentes | `listar_presentes`, `criar_presente`, `editar_presente`, `remover_presente`, `marcar_dado_fora_do_site`, `botoes_presentear`, `link_para_enviar_fotos` |
 | Recebidos | `listar_pedidos` |
 | Convidados | `listar_convidados`, `criar_convidado`, `editar_convidado`, `remover_convidado` (devolvem o link do convite) |
 | Recados | `listar_recados`, `mostrar_recado`, `remover_recado` |
 
 - **Valores:** em reais, o que vocês recebem. O site soma a taxa do pagamento para o convidado.
-- **Foto de um presente:** precisa ser um link `https://`. Arquivos do computador continuam sendo enviados pelo painel.
+- **Foto de um presente:** o site sempre guarda a própria cópia. Ela pode vir de dois lugares:
+  - **Da internet:** passe o link da imagem (ou peça ao Claude para procurar uma). O site baixa, converte como num envio do painel e guarda a cópia, então a lista não depende do outro site. Para não ser usado contra a rede interna do servidor (SSRF), o download recusa endereços privados, `localhost`, a rede do Docker e o serviço de metadados da nuvem. A conferência vale para cada endereço resolvido na hora de conectar e também nos redirecionamentos. Limite de 10 MB e 15 s.
+  - **Do computador:** `link_para_enviar_fotos` dá um endereço temporário (15 minutos, até 20 fotos) para enviar cada arquivo com `curl -F foto=@arquivo.jpg <endereço>`. O Claude Code faz isso sozinho e usa o `/api/uploads/…` devolvido no presente.
 
 **Conectar:**
 

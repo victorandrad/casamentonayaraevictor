@@ -6,6 +6,11 @@ import { z } from 'zod';
 // Claude access apply (ROTAS_FORA_DO_TOKEN in routes/admin.ts).
 export class ErroApi extends Error {}
 export type ChamarApi = <T>(metodo: 'GET' | 'POST' | 'PUT' | 'PATCH' | 'DELETE', caminho: string, corpo?: unknown) => Promise<T>;
+// Photos: a copy of an image from the internet, and a temporary address to send files from a computer.
+export type Fotos = {
+  copiar: (url: string) => Promise<string>;
+  linkDeEnvio: () => { url: string; expiraEm: Date; envios: number };
+};
 
 // ---------- Tipos da API (o que interessa aqui) ----------
 type Categoria = { id: number; nome: string; icone: string; ordem: number };
@@ -92,18 +97,23 @@ async function categoriaPorNomeOuId(api: ChamarApi, valor: string | number): Pro
   return achada;
 }
 
-// A photo is an https:// link (or a photo already uploaded to the site, /api/uploads/...). Files
-// from someone's computer can't reach the server through MCP: upload them in the panel.
-function resolverFoto(foto: string | undefined | null): string | null | undefined {
+// A photo already on the site (/api/uploads/..., from link_para_enviar_fotos or the panel) is used as
+// is; a link to an image on the internet is downloaded and the site keeps its own copy.
+async function resolverFoto(fotos: Fotos, site: string, foto: string | undefined | null): Promise<string | null | undefined> {
   if (foto === undefined) return undefined;
   if (foto === null || foto === '') return null;
-  if (/^https:\/\/\S+$/.test(foto) || /^\/api\/uploads\/[a-f0-9]{32}\.webp$/.test(foto)) return foto;
-  throw new Error('A foto precisa ser um link https:// de uma imagem. Para enviar um arquivo do computador, use o painel.');
+  const propria = foto.startsWith(site) ? foto.slice(site.length) : foto;
+  if (/^\/api\/uploads\/[a-f0-9]{32}\.webp$/.test(propria)) return propria;
+  if (/^https?:\/\/\S+$/.test(foto)) return fotos.copiar(foto);
+  throw new Error('A foto precisa ser o link de uma imagem (https://…) ou o endereço devolvido pelo envio (/api/uploads/…). Para um arquivo do computador, use link_para_enviar_fotos.');
 }
 
 const FOTO = z
   .string()
-  .describe('Foto do presente: link https:// de uma imagem.');
+  .describe(
+    'Foto do presente: o link de uma imagem da internet (o site baixa e guarda uma cópia; use o endereço da imagem em si, não o da página) ' +
+      'ou o endereço /api/uploads/… devolvido pelo envio de um arquivo (link_para_enviar_fotos).',
+  );
 const QUANTIDADE = z
   .number()
   .int()
@@ -113,7 +123,7 @@ const QUANTIDADE = z
   .describe('Quantas vezes pode ser dado: 1 = presente único, N = limitado, null = cota (sem limite, ex.: "Cota lua de mel").');
 const ID_PRESENTE = z.string().uuid().describe('id do presente (UUID), de listar_presentes.');
 
-export function criarServidorMcp(api: ChamarApi, site: string): McpServer {
+export function criarServidorMcp(api: ChamarApi, site: string, fotos: Fotos): McpServer {
   const servidor = new McpServer(
     { name: 'casamento-nayara-victor', version: '0.1.0' },
     {
@@ -228,7 +238,7 @@ export function criarServidorMcp(api: ChamarApi, site: string): McpServer {
         nome: a.nome,
         valorCentavos: centavos(a.valor),
         quantidadeMaxima: a.quantidade,
-        fotoUrl: resolverFoto(a.foto) ?? null,
+        fotoUrl: (await resolverFoto(fotos, site, a.foto)) ?? null,
       });
       return ok(`Presente criado:\n${descreverPresente(site, p, [categoria])}`);
     }),
@@ -245,14 +255,14 @@ export function criarServidorMcp(api: ChamarApi, site: string): McpServer {
         valor: z.number().min(0).max(1_000_000).optional().describe('Valor em reais.'),
         categoria: z.union([z.string(), z.number()]).optional().describe('Nome ou id da categoria.'),
         quantidade: QUANTIDADE.optional(),
-        foto: FOTO.nullable().optional().describe('Nova foto (link https://); null tira a foto.'),
+        foto: FOTO.nullable().optional().describe('Nova foto (link de uma imagem da internet ou /api/uploads/… do envio); null tira a foto.'),
       },
     },
     tentar(async (a: { id: string; nome?: string; valor?: number; categoria?: string | number; quantidade?: number | null; foto?: string | null }) => {
       const [categorias, presentes] = await Promise.all([api<Categoria[]>('GET', '/categorias'), api<Presente[]>('GET', '/presentes')]);
       const atual = presentes.find((p) => p.id === a.id);
       if (!atual) throw new Error('Presente não encontrado. Use listar_presentes para ver os ids.');
-      const foto = resolverFoto(a.foto);
+      const foto = await resolverFoto(fotos, site, a.foto);
       const p = await api<Presente>('PUT', `/presentes/${a.id}`, {
         categoriaId: a.categoria === undefined ? atual.categoriaId : (await categoriaPorNomeOuId(api, a.categoria)).id,
         nome: a.nome ?? atual.nome,
@@ -302,6 +312,26 @@ export function criarServidorMcp(api: ChamarApi, site: string): McpServer {
     tentar(async ({ ligado }: { ligado?: boolean }) => {
       const c = ligado === undefined ? await api<Configuracoes>('GET', '/configuracoes') : await api<Configuracoes>('PUT', '/configuracoes', { presentear: ligado });
       return ok(c.presentear ? 'Botões de presentear: ligados (os convidados podem presentear pelo site).' : 'Botões de presentear: desligados (a lista só aparece para ver).');
+    }),
+  );
+
+  servidor.registerTool(
+    'link_para_enviar_fotos',
+    {
+      title: 'Link para enviar fotos do computador',
+      description:
+        'Cria um endereço temporário para enviar fotos de presentes que estão no computador. Envie cada arquivo com ' +
+        'curl -F foto=@/caminho/da/foto.jpg <url> (um arquivo por envio): a resposta traz o endereço /api/uploads/… para usar no campo foto ' +
+        'de criar_presente ou editar_presente. Formatos: JPG, PNG, WebP, HEIC ou AVIF, até 10 MB cada.',
+      annotations: { readOnlyHint: false },
+    },
+    tentar(async () => {
+      const link = fotos.linkDeEnvio();
+      return ok(
+        `Endereço de envio (vale até ${link.expiraEm.toLocaleTimeString('pt-BR', { hour: '2-digit', minute: '2-digit', timeZone: 'America/Sao_Paulo' })}, para até ${link.envios} fotos):\n` +
+          `${link.url}\n\nPara cada foto: curl -sS -F "foto=@/caminho/da/foto.jpg" "${link.url}"\n` +
+          'A resposta é {"url":"/api/uploads/….webp"}: passe esse endereço no campo foto do presente.',
+      );
     }),
   );
 
