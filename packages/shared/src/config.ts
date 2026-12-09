@@ -10,6 +10,16 @@ export const casamento = {
   rsvpAte: '01 de agosto de 2027',
 };
 
+// Guests' dress-code palette, shown on the site (Traje) and on the printed invitation: [colour, edge].
+// The godparents have their own colours, on the cards in design/impressos/caixinhas.html.
+export const paletaTraje: ReadonlyArray<readonly [string, string]> = [
+  ['#c58a83', '#b3766f'],
+  ['#d9c8b6', '#c9b8a6'],
+  ['#8a8b6f', '#767750'],
+  ['#6b5e52', '#5a4e43'],
+  ['#43382f', '#362d26'],
+];
+
 // Only the ceremony is public: the reception address comes from the API, for invites marked for it.
 export const locais = {
   cerimonia: {

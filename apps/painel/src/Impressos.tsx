@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import qrcode from 'qrcode-generator';
-import { casamento, locais } from '@nv/shared';
+import { casamento, locais, paletaTraje } from '@nv/shared';
 import type { ConvidadoAdmin } from '@nv/shared/types';
 import { inviteLink } from './adminApi';
 import { imprimirFolhaQr } from './QrConvite';
@@ -199,6 +199,9 @@ export function imprimirConvites(convidados: ConvidadoAdmin[], { grafica }: { gr
   .bloco__texto { font-family: 'Libre Caslon Text', serif; font-size: 9pt; line-height: 1.55; color: var(--text); margin: 0; }
   .bloco__texto strong { font-weight: 400; font-style: italic; color: var(--ink); font-size: 10pt; }
   .bloco__nota { font-family: 'Libre Caslon Text', serif; font-style: italic; font-size: 8pt; line-height: 1.5; color: var(--taupe); margin: 1.4mm 0 0; }
+  /* The guests' palette, as on the site: small circles with a cream ring. */
+  .paleta { display: flex; justify-content: center; gap: 2.6mm; margin: 2.6mm 0 0; }
+  .paleta i { width: 6.5mm; height: 6.5mm; border-radius: 50%; border: .25mm solid; box-shadow: 0 0 0 .7mm var(--cream), 0 0 0 .95mm rgba(197, 138, 131, .45); }
   .ornamento--verso { margin: 0; }
   .rsvp { display: grid; grid-template-columns: 1fr auto; align-items: center; gap: 5mm; width: 100%; padding: 4mm 4.5mm; border: .25mm solid rgba(197, 138, 131, .45); border-radius: 3mm; background: rgba(255, 255, 255, .55); text-align: left; }
   .rsvp__titulo { font-family: 'Pinyon Script', cursive; font-size: 18pt; line-height: 1; color: var(--ink); margin: 0 0 1.6mm; }
@@ -263,7 +266,8 @@ export function imprimirConvites(convidados: ConvidadoAdmin[], { grafica }: { gr
     <div class="bloco">
       <p class="bloco__titulo">Traje</p>
       <p class="bloco__texto">Esporte fino</p>
-      <p class="bloco__nota">Pedimos que reservem o branco e o off-white para a noiva.</p>
+      <div class="paleta">${paletaTraje.map(([cor, borda]) => `<i style="background:${cor};border-color:${borda}"></i>`).join('')}</div>
+      <p class="bloco__nota">Tons suaves e terrosos combinam com a celebração.<br>Pedimos que reservem o branco e o off-white para a noiva.</p>
     </div>
     <svg class="ornamento ornamento--verso" viewBox="0 0 220 24"><use href="#ornamento"/></svg>
     </div>
