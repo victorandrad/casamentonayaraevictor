@@ -1,6 +1,7 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { rateLimiter, SESSION_COOKIE, userFromSession } from '../auth.ts';
 import { config } from '../config.ts';
+import { renovarTokenOAuth, type ParOAuth } from '../tokensClaude.ts';
 import { buscarCliente, criarCodigo, redirectValido, registrarCliente, trocarCodigo, type ClienteOAuth } from '../oauth.ts';
 
 // Claude's login for the MCP server (OAuth 2.1, as the MCP spec asks). After "claude mcp add", Claude
@@ -9,7 +10,8 @@ import { buscarCliente, criarCodigo, redirectValido, registrarCliente, trocarCod
 //   /.well-known/oauth-authorization-server     → the addresses below
 //   POST /api/oauth/registrar                   → Claude registers itself (dynamic registration)
 //   GET/POST /api/oauth/autorizar               → page where the owner, logged in the panel, allows it
-//   POST /api/oauth/token                       → code (+ PKCE) for a token of the Claude access
+//   POST /api/oauth/token                       → code (+ PKCE) for a token of the Claude access, and
+//                                                 refresh_token for a new one when it runs out (no browser)
 // The token is the same kind the panel creates (Configurações › Acesso do Claude): listed and revocable there.
 const SITE = config.siteUrl.replace(/\/+$/, '');
 export const RECURSO_MCP = `${SITE}/api/mcp`;
@@ -106,7 +108,7 @@ export async function oauthRoutes(app: FastifyInstance) {
     token_endpoint: `${SITE}/api/oauth/token`,
     registration_endpoint: `${SITE}/api/oauth/registrar`,
     response_types_supported: ['code'],
-    grant_types_supported: ['authorization_code'],
+    grant_types_supported: ['authorization_code', 'refresh_token'],
     code_challenge_methods_supported: ['S256'],
     token_endpoint_auth_methods_supported: ['none'],
     scopes_supported: ['painel'],
@@ -125,7 +127,7 @@ export async function oauthRoutes(app: FastifyInstance) {
       client_id_issued_at: Math.floor(Date.now() / 1000),
       client_name: cliente.nome,
       redirect_uris: cliente.redirectUris,
-      grant_types: ['authorization_code'],
+      grant_types: ['authorization_code', 'refresh_token'],
       response_types: ['code'],
       token_endpoint_auth_method: 'none',
     });
@@ -181,12 +183,21 @@ export async function oauthRoutes(app: FastifyInstance) {
     reply.header('cache-control', 'no-store');
     if (tokenLimiter.hit(req.ip)) return reply.code(429).send({ error: 'slow_down' });
     const b = req.body ?? {};
+    const resposta = (par: ParOAuth) => ({ access_token: par.valor, token_type: 'Bearer', expires_in: par.expiraEm, refresh_token: par.renovacao, scope: 'painel' });
+
+    if (b.grant_type === 'refresh_token') {
+      if (!b.refresh_token || !b.client_id) return reply.code(400).send({ error: 'invalid_request' });
+      const par = await renovarTokenOAuth(b.refresh_token, b.client_id);
+      if (!par) return reply.code(400).send({ error: 'invalid_grant', error_description: 'Acesso revogado no painel: conecte o Claude de novo.' });
+      return resposta(par);
+    }
+
     if (b.grant_type !== 'authorization_code') return reply.code(400).send({ error: 'unsupported_grant_type' });
     if (!b.code || !b.client_id || !b.redirect_uri || !b.code_verifier || !/^[A-Za-z0-9._~-]{43,128}$/.test(b.code_verifier)) {
       return reply.code(400).send({ error: 'invalid_request' });
     }
-    const token = await trocarCodigo({ codigo: b.code, clienteId: b.client_id, redirectUri: b.redirect_uri, codeVerifier: b.code_verifier });
-    if (!token) return reply.code(400).send({ error: 'invalid_grant', error_description: 'Código inválido, expirado ou já usado.' });
-    return { access_token: token, token_type: 'Bearer', scope: 'painel' };
+    const par = await trocarCodigo({ codigo: b.code, clienteId: b.client_id, redirectUri: b.redirect_uri, codeVerifier: b.code_verifier });
+    if (!par) return reply.code(400).send({ error: 'invalid_grant', error_description: 'Código inválido, expirado ou já usado.' });
+    return resposta(par);
   });
 }

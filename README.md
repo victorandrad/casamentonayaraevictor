@@ -419,12 +419,18 @@ Ainda dá para usar um token criado à mão no painel. Ele serve para clientes s
 | O Claude se registra sozinho | `POST /api/oauth/registrar` (só endereços de volta `https://` ou `http://localhost`) |
 | O dono permite | `/api/oauth/autorizar` (só o dono; quem não estiver logado passa pelo login do painel e volta) |
 | O Claude troca o código pelo token | `POST /api/oauth/token` (PKCE S256; código de uso único, válido por 5 minutos) |
+| O Claude renova o login sozinho | `POST /api/oauth/token` com `grant_type=refresh_token` |
 
-O token é um token do Acesso do Claude como qualquer outro: não expira, mas pode ser revogado no painel.
+**Renovação automática:** o token do login vale 7 dias e vem com um token de renovação (`nvr_…`). Quando o token vence, ou o site responde 401, o Claude troca a renovação por um token novo sozinho, sem abrir o navegador. Então o login só é pedido de novo se a conexão for revogada no painel.
+- **Uma conexão, uma linha:** a renovação troca o token na mesma linha de *Acesso do Claude*. O token anterior deixa de valer.
+- **A renovação não muda a cada uso.** Assim, duas janelas do Claude renovando ao mesmo tempo não derrubam uma à outra.
+- **Revogar no painel** corta o token e a renovação juntos.
+- **Tokens criados à mão no painel** continuam sem validade e sem renovação.
+- **Conexões feitas antes da renovação existir** continuam valendo, mas não têm renovação. Se uma delas pedir login, autentique uma última vez em `/mcp` e a renovação passa a valer.
 
 **Segurança:**
 - **O que o token não alcança:** a conta, os usuários do painel, o Mercado Pago e os próprios tokens. A lista fica em `ROTAS_FORA_DO_TOKEN`, em [apps/api/src/routes/admin.ts](apps/api/src/routes/admin.ts).
-- **O que é guardado:** só o sha256 do token, na tabela `tokens_claude`.
+- **O que é guardado:** só o sha256 do token e da renovação, na tabela `tokens_claude`.
 - **Como cada ferramenta age:** chama a rota do painel dentro do próprio processo (`app.inject`), com as mesmas validações. O servidor não guarda sessão: cada chamada é independente.
 - **Se o token vazar:** **Revogar** no painel corta o acesso na hora.
 

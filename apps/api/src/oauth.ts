@@ -1,11 +1,12 @@
 import { createHash, randomBytes } from 'node:crypto';
 import { sha256 } from './auth.ts';
 import { query, queryOne } from './db.ts';
-import { criarToken } from './tokensClaude.ts';
+import { criarTokenOAuth, type ParOAuth } from './tokensClaude.ts';
 
 // OAuth 2.1 for the MCP server (routes/oauth.ts): dynamic client registration, authorization code
 // with PKCE (S256) and, in exchange for the code, a token of the Claude access (tokens_claude), which
-// the panel lists and can revoke.
+// the panel lists and can revoke. The token comes with a refresh token (grant refresh_token), so Claude
+// renews the login by itself instead of opening the browser again.
 export type ClienteOAuth = { id: string; nome: string; redirectUris: string[] };
 
 // Where Claude may be sent back: an https address, or this computer (Claude Code listens on localhost).
@@ -43,7 +44,7 @@ export async function criarCodigo(clienteId: string, usuarioId: number, redirect
 }
 
 // The code is used up even when the exchange fails (a second try with it never works).
-export async function trocarCodigo(a: { codigo: string; clienteId: string; redirectUri: string; codeVerifier: string }): Promise<string | null> {
+export async function trocarCodigo(a: { codigo: string; clienteId: string; redirectUri: string; codeVerifier: string }): Promise<ParOAuth | null> {
   const linha = await queryOne<{ cliente_id: string; usuario_id: number; redirect_uri: string; code_challenge: string; nome: string }>(
     `DELETE FROM oauth_codigos o USING oauth_clientes c
      WHERE o.codigo_hash = $1 AND o.expira_em > now() AND c.id = o.cliente_id
@@ -53,6 +54,5 @@ export async function trocarCodigo(a: { codigo: string; clienteId: string; redir
   if (!linha || linha.cliente_id !== a.clienteId || linha.redirect_uri !== a.redirectUri) return null;
   const desafio = createHash('sha256').update(a.codeVerifier).digest('base64url');
   if (desafio !== linha.code_challenge) return null;
-  const { valor } = await criarToken(linha.usuario_id, linha.nome.slice(0, 60));
-  return valor;
+  return criarTokenOAuth(linha.usuario_id, linha.nome.slice(0, 60), linha.cliente_id);
 }
