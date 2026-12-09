@@ -360,13 +360,18 @@
 .livro-folha--ant { left: 0; transform-origin: right center; animation-name: livro-ant; }
 .livro-folha--sai { left: 0; animation-name: livro-sai; }
 .livro-folha--volta { left: 0; transform-origin: left center; animation-name: livro-volta; }
-@keyframes livro-prox { from { transform: rotateY(0); } to { transform: rotateY(-180deg); } }
-@keyframes livro-ant { from { transform: rotateY(0); } to { transform: rotateY(180deg); } }
-@keyframes livro-sai { from { transform: rotateY(0); opacity: 1; } 70% { opacity: 1; } to { transform: rotateY(-180deg); opacity: 0; } }
-@keyframes livro-volta { from { transform: rotateY(-180deg); opacity: 0; } 30% { opacity: 1; } to { transform: rotateY(0); opacity: 1; } }
+/* translateZ keeps the leaf in front of the page under it: at the start and end of the turn both lie in
+   the same plane, and Safari may then draw the page underneath on top. */
+@keyframes livro-prox { from { transform: translateZ(1px) rotateY(0); } to { transform: translateZ(1px) rotateY(-180deg); } }
+@keyframes livro-ant { from { transform: translateZ(1px) rotateY(0); } to { transform: translateZ(1px) rotateY(180deg); } }
+@keyframes livro-sai { from { transform: translateZ(1px) rotateY(0); opacity: 1; } 70% { opacity: 1; } to { transform: translateZ(1px) rotateY(-180deg); opacity: 0; } }
+@keyframes livro-volta { from { transform: translateZ(1px) rotateY(-180deg); opacity: 0; } 30% { opacity: 1; } to { transform: translateZ(1px) rotateY(0); opacity: 1; } }
 .livro-folha__face { position: absolute; inset: 0; backface-visibility: hidden; box-shadow: 0 10px 30px -12px rgba(60, 30, 20, 0.35); }
 .livro-folha__face--verso { transform: rotateY(180deg); }
 .livro-folha__face--liso { background: #f6eee2; }
+/* No shimmer or fade on photos inside the book: an animated image gets its own layer, which Safari
+   draws outside the 3D leaf (over the turning page, or through its back). */
+.livro .nv-imagem { animation: none; background: none; }
 /* the page catches the light as it turns */
 .livro-folha__face::after {
   content: '';

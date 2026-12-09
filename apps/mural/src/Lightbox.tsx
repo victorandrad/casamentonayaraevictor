@@ -15,7 +15,7 @@ function Pagina({ foto, numero, lado }: { foto?: Foto; numero: number; lado: 'es
       {foto ? (
         <>
           <span className="livro-pagina__foto">
-            <FotoImagem foto={foto} className="livro-pagina__img" />
+            <FotoImagem foto={foto} className="livro-pagina__img" carregar="eager" />
             {(['tl', 'tr', 'bl', 'br'] as const).map((c) => (
               <span key={c} className={`album-canto album-canto--${c}`} aria-hidden />
             ))}
