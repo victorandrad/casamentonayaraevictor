@@ -6,7 +6,7 @@ import type { ListaPresentes, Presente } from '@nv/shared/types';
 import { useCarrinho } from './carrinho';
 import { buscarLista } from './lista';
 import { pedidoEmAberto } from './pagamento';
-import { Paginacao, POR_PAGINA, gravarFiltroNaUrl, lerFiltroDaUrl, type Filtro } from './Paginacao';
+import { Paginacao, POR_PAGINA, gravarFiltro, lerFiltro, type Filtro } from './Paginacao';
 import './presentes.css';
 
 type GridProps = {
@@ -91,7 +91,7 @@ export default function Presentes() {
   const [recemAdicionado, setRecemAdicionado] = useState<string | null>(null);
   // A Pix (or a payment being confirmed) from an earlier visit: a note points to its page.
   const [pedidoAberto] = useState(pedidoEmAberto);
-  const [filtro, setFiltro] = useState<Filtro>(lerFiltroDaUrl);
+  const [filtro, setFiltro] = useState<Filtro>(lerFiltro);
   const topoDaLista = useRef<HTMLDivElement>(null);
   const carrinho = useCarrinho();
 
@@ -127,9 +127,9 @@ export default function Presentes() {
   const pagina = Math.min(filtro.pagina, totalPaginas);
   const visiveis = filtrados.slice((pagina - 1) * POR_PAGINA, pagina * POR_PAGINA);
 
-  // Once the list is in, keep the URL on the page actually shown (out-of-range pages are clamped).
+  // Once the list is in, remember the page actually shown (out-of-range pages are clamped).
   useEffect(() => {
-    if (lista) gravarFiltroNaUrl({ categoria, pagina });
+    if (lista) gravarFiltro({ categoria, pagina });
   }, [lista, categoria, pagina]);
 
   const irParaPagina = (n: number) => {

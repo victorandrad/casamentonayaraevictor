@@ -323,13 +323,18 @@
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 12px;
+  gap: 14px;
   margin: 48px 0 0;
 }
-.presentes-paginacao__nav { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 6px; }
+.presentes-paginacao__nav { display: flex; justify-content: center; align-items: center; gap: 14px; max-width: 100%; }
+.presentes-paginacao__numeros { display: flex; align-items: center; gap: 6px; }
 .presentes-paginacao__nav button {
-  min-width: 40px;
-  height: 40px;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  min-width: 42px;
+  height: 42px;
   padding: 0 10px;
   border: 1px solid var(--nv-border);
   border-radius: 999px;
@@ -338,13 +343,53 @@
   font-size: 14px;
   color: var(--nv-text);
   cursor: pointer;
+  -webkit-tap-highlight-color: transparent;
   transition: all 0.25s var(--nv-ease);
 }
 .presentes-paginacao__nav button:hover:not(:disabled) { border-color: var(--nv-rose); color: var(--nv-rose-deep); }
-.presentes-paginacao__nav button:disabled { opacity: 0.4; cursor: default; }
-.presentes-paginacao__nav button.is-active { background: var(--nv-rose); border-color: var(--nv-rose); color: #fff; }
-.presentes-paginacao__gap { padding: 0 4px; color: var(--nv-taupe); }
+.presentes-paginacao__nav button:focus-visible { outline: 2px solid var(--nv-rose); outline-offset: 2px; }
+.presentes-paginacao__nav button:disabled { opacity: 0.35; cursor: default; }
+.presentes-paginacao__nav button.is-active { background: var(--nv-rose); border-color: var(--nv-rose); color: #fff; cursor: default; }
+.presentes-paginacao__nav .presentes-paginacao__seta { padding: 0 18px; font-size: 12px; letter-spacing: 1.5px; text-transform: uppercase; }
+.presentes-paginacao__gap { min-width: 20px; text-align: center; color: var(--nv-taupe); }
 .presentes-paginacao__info { font-size: 12px; letter-spacing: 0.5px; color: var(--nv-taupe); }
+
+/* The page picker, shown on phones instead of the numbers: a pill with the native select over it. */
+.presentes-paginacao__escolha {
+  position: relative;
+  display: none;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 20px;
+  border: 1px solid var(--nv-border);
+  border-radius: 999px;
+  background: var(--nv-card);
+  font-family: var(--nv-sans);
+  font-size: 14px;
+  color: var(--nv-text);
+  white-space: nowrap;
+}
+.presentes-paginacao__escolha small { font-size: 14px; color: var(--nv-taupe); }
+.presentes-paginacao__escolha svg { color: var(--nv-rose-deep); }
+.presentes-paginacao__escolha select {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  opacity: 0;
+  font-size: 16px; /* under 16px iOS zooms the page in */
+  cursor: pointer;
+}
+.presentes-paginacao__escolha:has(select:focus-visible) { outline: 2px solid var(--nv-rose); outline-offset: 2px; }
+
+@media (max-width: 720px) {
+  .presentes-paginacao { margin-top: 36px; }
+  .presentes-paginacao__numeros { display: none; }
+  .presentes-paginacao__escolha { display: inline-flex; }
+  .presentes-paginacao__nav { gap: 10px; }
+  .presentes-paginacao__nav .presentes-paginacao__seta { width: 46px; min-width: 46px; height: 46px; padding: 0; }
+  .presentes-paginacao__rotulo { display: none; }
+}
 
 /* Payment step (Mercado Pago's Payment Brick) */
 .checkout__brick { margin: 6px 0 18px; min-height: 120px; }

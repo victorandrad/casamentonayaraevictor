@@ -9,7 +9,7 @@ import { Petals } from './components/Petals';
 import { Footer } from './components/Footer';
 import { MapaMaroto } from './components/MapaMaroto';
 import { AvisoCookies } from './components/AvisoCookies';
-import { manterAncoraAoCarregar } from './ancora';
+import { ancorarAoCarregar, abreNumaSecao, linksDeSecaoSemHash } from './ancora';
 
 const Evento = lazy(() => import('evento/Evento'));
 const Traje = lazy(() => import('evento/Traje'));
@@ -30,7 +30,7 @@ const MAPA_VISTO = 'nv_mapa_visto';
 // something (invite, check-in, a section, the return from payment). #mapa forces it.
 function mostrarMapa(): boolean {
   if (location.hash === '#mapa') return true;
-  if (location.pathname.replace(/\/+$/, '') !== '' || location.hash || new URLSearchParams(location.search).has('pedido')) return false;
+  if (location.pathname.replace(/\/+$/, '') !== '' || location.hash || abreNumaSecao || new URLSearchParams(location.search).has('pedido')) return false;
   try {
     return localStorage.getItem(MAPA_VISTO) !== '1';
   } catch {
@@ -53,8 +53,10 @@ export function App() {
     window.addEventListener('hashchange', aoMudar);
     return () => window.removeEventListener('hashchange', aoMudar);
   }, []);
-  // A link or reload with #section lands on that section even though the remotes load after it.
-  useEffect(() => (caminho === '' ? manterAncoraAoCarregar() : undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
+  // Sections stay out of the address: a link with #section (or a reload) lands in the right place even
+  // though the remotes load after it, and in-page links scroll without writing #section.
+  useEffect(() => (caminho === '' ? ancorarAoCarregar() : undefined), []); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(linksDeSecaoSemHash, []);
 
   // The couple's panel lives at /painel and replaces the public site.
   if (caminho === '/painel') {
