@@ -32,6 +32,7 @@
 .presentes-card__price { font-family: var(--nv-serif); font-size: 20px; color: var(--nv-rose-deep); margin: 0; }
 .presentes-card__cta { margin-top: auto; padding: 11px; }
 
+
 .presentes-card--skeleton, .presentes-card--skeleton:hover { transform: none; box-shadow: none; border-color: var(--nv-border); }
 .presentes-card--skeleton { align-items: center; }
 .presentes-skeleton__nome { width: 78%; height: 18px; margin-top: 4px; }
@@ -490,4 +491,22 @@
   .presentear__titulo { font-size: 28px; }
   .presentear__formulario { padding: 14px; border-radius: 18px; }
   .presentes-pedido-aberto { right: max(16px, env(safe-area-inset-right)); }
+}
+
+/* Phones: two gifts per row, with a compact card so the name, price and button still fit. */
+@media (max-width: 560px) {
+  .presentes-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+  .presentes-card { padding: 10px 10px 14px; gap: 8px; border-radius: 14px; }
+  .presentes-card__photo { border-radius: 9px; }
+  .presentes-card__name { font-size: 15px; line-height: 1.25; overflow-wrap: anywhere; }
+  .presentes-card__price { font-size: 16px; }
+  .presentes-card__nota { margin-top: -4px; font-size: 11px; }
+  .presentes-card__cta { padding: 9px 6px; font-size: 10px; letter-spacing: 1px; line-height: 1.3; }
+  .presentes-card__badge,
+  .presentes-card__tag { top: 8px; padding: 3px 7px; font-size: 8.5px; letter-spacing: 1px; }
+  .presentes-card__badge { right: 8px; }
+  .presentes-card__tag { left: 8px; }
+  .presentes-skeleton__nome { height: 15px; }
+  .presentes-skeleton__preco { height: 15px; }
+  .presentes-skeleton__botao { height: 34px; margin-top: 4px; }
 }
