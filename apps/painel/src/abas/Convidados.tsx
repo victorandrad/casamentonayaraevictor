@@ -2,7 +2,7 @@ import { useMemo, useState, type FormEvent } from 'react';
 import { EstadoVazio } from '@nv/shared';
 import { errorMessage } from '@nv/shared/api';
 import type { ConvidadoAdmin, IntegranteInput } from '@nv/shared/types';
-import { adminApi, copyText, formatDate, inviteLink, whatsappLink } from '../adminApi';
+import { adminApi, copyText, formatarTelefone, formatDate, inviteLink, whatsappLink } from '../adminApi';
 import { useLoad } from '../useLoad';
 import { Paginacao, usePaginacao } from '../Paginacao';
 import { QrConviteModal } from '../QrConvite';
@@ -13,25 +13,30 @@ import { ListaSkeleton } from '../Esqueletos';
 const carregar = () => adminApi<ConvidadoAdmin[]>('/admin/convidados');
 const MAX_INTEGRANTES = 11;
 
-type Filtro = 'todos' | 'sim' | 'nao' | 'pendente';
+type Filtro = 'todos' | 'sim' | 'nao' | 'pendente' | 'naoEnviado';
 const filtros: Array<[Filtro, string]> = [
   ['todos', 'Todos'],
   ['sim', 'Confirmados'],
   ['pendente', 'Pendentes'],
   ['nao', 'Não vão'],
+  ['naoEnviado', 'Não enviados'],
 ];
+const passaNoFiltro = (c: ConvidadoAdmin, filtro: Filtro) =>
+  filtro === 'todos' || (filtro === 'naoEnviado' ? !c.enviadoEm : statusDe(c) === filtro);
 
-const statusDe = (c: ConvidadoAdmin): Exclude<Filtro, 'todos'> => c.resposta?.status ?? 'pendente';
+const statusDe = (c: ConvidadoAdmin): 'sim' | 'nao' | 'pendente' => c.resposta?.status ?? 'pendente';
 const statusLabel = { sim: 'Confirmado', nao: 'Não vai', pendente: 'Pendente' };
 const byNome = (a: ConvidadoAdmin, b: ConvidadoAdmin) => a.nome.localeCompare(b.nome, 'pt-BR');
 
 function exportarCsv(convidados: ConvidadoAdmin[]) {
   const linhas = [
-    ['Família', 'Código', 'Link', 'Integrantes', 'Pessoas no convite', 'Recepção', 'Resposta', 'Vão', 'Não vão', 'Pessoas confirmadas', 'Recado', 'Respondido em'],
+    ['Família', 'Código', 'Link', 'WhatsApp', 'Enviado em', 'Integrantes', 'Pessoas no convite', 'Recepção', 'Resposta', 'Vão', 'Não vão', 'Pessoas confirmadas', 'Recado', 'Respondido em'],
     ...convidados.map((c) => [
       c.nome,
       c.codigo,
       inviteLink(c.codigo),
+      c.telefone ? formatarTelefone(c.telefone) : '',
+      c.enviadoEm ? formatDate(c.enviadoEm) : '',
       c.integrantes.map((i) => i.nome).join(', '),
       String(c.integrantes.length),
       c.recepcao ? 'Sim' : 'Não',
@@ -119,7 +124,11 @@ function ConvidadoModal({
   onSalvo: (c: ConvidadoAdmin) => void;
   onFechar: () => void;
 }) {
-  const [dados, setDados] = useState({ nome: convidado?.nome ?? '', recepcao: convidado?.recepcao ?? false });
+  const [dados, setDados] = useState({
+    nome: convidado?.nome ?? '',
+    recepcao: convidado?.recepcao ?? false,
+    telefone: convidado?.telefone ? formatarTelefone(convidado.telefone) : '',
+  });
   const [linhas, setLinhas] = useState<Linha[]>(() => linhasDe(convidado));
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
@@ -128,6 +137,8 @@ function ConvidadoModal({
     e.preventDefault();
     if (!dados.nome.trim()) return setErro('Informe o nome que vai no convite.');
     if (linhas.some((l) => !l.nome.trim())) return setErro('Escreva o nome (ou o rótulo, como “Filho 1”) de cada pessoa, ou remova a linha vazia.');
+    const digitos = dados.telefone.replace(/\D/g, '').length;
+    if (digitos > 0 && (digitos < 10 || digitos > 15)) return setErro('Escreva o WhatsApp com o DDD, ex.: (11) 98765-4321.');
     setSalvando(true);
     setErro('');
     try {
@@ -181,6 +192,21 @@ function ConvidadoModal({
         Cada pessoa confirma presença separadamente. Marque “família preenche” para quem ainda não tem nome (ex.: Filho 1).
       </p>
       <Integrantes linhas={linhas} onChange={setLinhas} />
+      <label className="nv-label" htmlFor="convite-telefone">
+        WhatsApp da família (opcional)
+      </label>
+      <input
+        id="convite-telefone"
+        className="nv-input"
+        type="tel"
+        inputMode="tel"
+        autoComplete="off"
+        placeholder="(11) 98765-4321"
+        value={dados.telefone}
+        maxLength={30}
+        onChange={(e) => setDados({ ...dados, telefone: e.target.value })}
+      />
+      <p className="painel-hint painel-hint--campo">Com o número, o botão WhatsApp abre a conversa da família com o convite pronto.</p>
       <label className="painel-checkbox">
         <input type="checkbox" checked={dados.recepcao} onChange={(e) => setDados({ ...dados, recepcao: e.target.checked })} />
         <span>
@@ -212,7 +238,7 @@ export function Convidados() {
     const termo = busca.trim().toLowerCase();
     return (convidados ?? []).filter(
       (c) =>
-        (filtro === 'todos' || statusDe(c) === filtro) &&
+        passaNoFiltro(c, filtro) &&
         (!termo ||
           c.nome.toLowerCase().includes(termo) ||
           c.codigo.toLowerCase().includes(termo) ||
@@ -221,6 +247,15 @@ export function Convidados() {
   }, [convidados, busca, filtro]);
 
   const paginacao = usePaginacao(visiveis, { reiniciarQuando: [busca, filtro] });
+
+  // Opening WhatsApp counts as sent (the message is ready there; sending it is one tap).
+  const marcarEnviado = (c: ConvidadoAdmin) => {
+    adminApi<ConvidadoAdmin>(`/admin/convidados/${c.id}/enviado`, { method: 'POST' })
+      .then((salvo) => setData((list) => (list ?? []).map((x) => (x.id === salvo.id ? salvo : x))))
+      .catch(() => {
+        // not recorded: the button stays "Enviar", nothing else breaks
+      });
+  };
 
   const aoSalvar = (salvo: ConvidadoAdmin) =>
     setData((list) => {
@@ -278,7 +313,7 @@ export function Convidados() {
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />
-        <div className="painel-chips" role="group" aria-label="Filtrar por resposta">
+        <div className="painel-chips" role="group" aria-label="Filtrar por resposta ou envio">
           {filtros.map(([id, label]) => (
             <button
               key={id}
@@ -287,7 +322,7 @@ export function Convidados() {
               onClick={() => setFiltro(id)}
             >
               {label}
-              {convidados && ` · ${id === 'todos' ? convidados.length : convidados.filter((c) => statusDe(c) === id).length}`}
+              {convidados && ` · ${convidados.filter((c) => passaNoFiltro(c, id)).length}`}
             </button>
           ))}
         </div>
@@ -350,6 +385,10 @@ export function Convidados() {
                     </span>
                   )}
                   {c.resposta && <span>respondeu em {formatDate(c.resposta.respondidoEm)}</span>}
+                  {c.telefone && <span>WhatsApp {formatarTelefone(c.telefone)}</span>}
+                  <span className={c.enviadoEm ? 'painel-item__enviado' : 'painel-item__nao-enviado'}>
+                    {c.enviadoEm ? `enviado em ${formatDate(c.enviadoEm)}` : 'convite não enviado'}
+                  </span>
                 </div>
                 <p className="painel-item__integrantes">
                   {c.integrantes.map((i) => (
@@ -373,8 +412,15 @@ export function Convidados() {
                 <button className="painel-link" onClick={() => copiar(c)}>
                   {copiado === c.id ? '✓ Link copiado' : 'Copiar link'}
                 </button>
-                <a className="painel-link" href={whatsappLink(c.nome, c.codigo)} target="_blank" rel="noopener">
-                  WhatsApp
+                <a
+                  className="painel-link"
+                  href={whatsappLink(c)}
+                  target="_blank"
+                  rel="noopener"
+                  title={c.telefone ? `Abrir a conversa com ${formatarTelefone(c.telefone)}` : 'Escolher o contato no WhatsApp'}
+                  onClick={() => marcarEnviado(c)}
+                >
+                  {c.enviadoEm ? 'Reenviar no WhatsApp' : 'Enviar no WhatsApp'}
                 </a>
                 <button className="painel-link" onClick={() => setFormulario({ convidado: c })}>
                   Editar

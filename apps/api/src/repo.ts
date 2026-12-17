@@ -31,6 +31,8 @@ type ConvidadoRow = {
   nome: string;
   limite_acompanhantes: number;
   recepcao: boolean;
+  telefone: string | null;
+  enviado_em: Date | null;
   criado_em: Date;
   integrantes: Integrante[];
   status: 'sim' | 'nao' | null;
@@ -40,7 +42,7 @@ type ConvidadoRow = {
 };
 
 const CONVIDADO_SELECT = `
-  SELECT c.id, c.codigo, c.nome, c.limite_acompanhantes, c.recepcao, c.criado_em,
+  SELECT c.id, c.codigo, c.nome, c.limite_acompanhantes, c.recepcao, c.telefone, c.enviado_em, c.criado_em,
          (SELECT coalesce(json_agg(json_build_object('id', i.id, 'nome', CASE WHEN i.livre THEN coalesce(i.nome_familia, i.nome) ELSE i.nome END,
                                                      'livre', i.livre, 'rotulo', CASE WHEN i.livre THEN i.nome END, 'vai', i.vai)
                                    ORDER BY i.ordem, i.id), '[]')
@@ -66,6 +68,8 @@ function toConvidadoAdmin(row: ConvidadoRow): ConvidadoAdmin {
     limiteAcompanhantes: row.limite_acompanhantes,
     integrantes: row.integrantes,
     recepcao: row.recepcao,
+    telefone: row.telefone,
+    enviadoEm: row.enviado_em?.toISOString() ?? null,
     criadoEm: row.criado_em.toISOString(),
     resposta: toResposta(row),
   };
@@ -181,13 +185,21 @@ async function gravarIntegrantes(client: PoolClient, convidadoId: number, integr
   await derivarResposta(client, convidadoId);
 }
 
+// WhatsApp numbers are kept as digits with the country code; a Brazilian number typed without it
+// (10 or 11 digits, with the area code) gets 55 in front.
+export function telefoneOuNulo(telefone: string | undefined): string | null {
+  const digitos = (telefone ?? '').replace(/\D/g, '').replace(/^0+/, '');
+  if (!digitos) return null;
+  return digitos.length === 10 || digitos.length === 11 ? `55${digitos}` : digitos;
+}
+
 export async function createConvidado(input: ConvidadoInput): Promise<ConvidadoAdmin> {
   for (let attempt = 0; attempt < 10; attempt++) {
     const id = await transaction(async (client) => {
       const { rows } = await client.query<{ id: number }>(
-        `INSERT INTO convidados (codigo, nome, limite_acompanhantes, recepcao) VALUES ($1, $2, $3, $4)
+        `INSERT INTO convidados (codigo, nome, limite_acompanhantes, recepcao, telefone) VALUES ($1, $2, $3, $4, $5)
          ON CONFLICT (codigo) DO NOTHING RETURNING id`,
-        [newCodigo(), input.nome, input.integrantes.length - 1, input.recepcao],
+        [newCodigo(), input.nome, input.integrantes.length - 1, input.recepcao, telefoneOuNulo(input.telefone)],
       );
       if (!rows[0]) return null;
       await gravarIntegrantes(client, rows[0].id, input.integrantes);
@@ -200,16 +212,24 @@ export async function createConvidado(input: ConvidadoInput): Promise<ConvidadoA
 
 export async function updateConvidado(id: number, input: ConvidadoInput): Promise<ConvidadoAdmin | null> {
   const existe = await transaction(async (client) => {
-    const { rowCount } = await client.query('UPDATE convidados SET nome = $2, recepcao = $3 WHERE id = $1', [
-      id,
-      input.nome,
-      input.recepcao,
-    ]);
+    // A number left out keeps the current one ($4 IS NULL); '' clears it.
+    const { rowCount } = await client.query(
+      `UPDATE convidados SET nome = $2, recepcao = $3,
+              telefone = CASE WHEN $4::text IS NULL THEN telefone ELSE nullif($4, '') END
+        WHERE id = $1`,
+      [id, input.nome, input.recepcao, input.telefone === undefined ? null : (telefoneOuNulo(input.telefone) ?? '')],
+    );
     if (!rowCount) return false;
     await gravarIntegrantes(client, id, input.integrantes);
     return true;
   });
   return existe ? getConvidado(id) : null;
+}
+
+// The panel opened WhatsApp with this invite: remember when, so it can list who hasn't received it.
+export async function marcarConviteEnviado(id: number): Promise<ConvidadoAdmin | null> {
+  const ok = await query('UPDATE convidados SET enviado_em = now() WHERE id = $1 RETURNING id', [id]);
+  return ok.length ? getConvidado(id) : null;
 }
 
 export async function deleteConvidado(id: number): Promise<boolean> {

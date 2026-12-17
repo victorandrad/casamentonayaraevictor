@@ -33,6 +33,8 @@ type Convidado = {
   limiteAcompanhantes: number;
   integrantes: Array<{ id: number; nome: string; livre: boolean; rotulo: string | null; vai: boolean | null }>;
   recepcao: boolean;
+  telefone: string | null;
+  enviadoEm: string | null;
   resposta: { status: string; acompanhantes: number; mensagem: string; respondidoEm?: string } | null;
 };
 type Pessoa = { nome: string; livre?: boolean };
@@ -369,7 +371,8 @@ export function criarServidorMcp(api: ChamarApi, site: string, fotos: Fotos): Mc
     'listar_convidados',
     {
       title: 'Listar convidados',
-      description: 'Convites (famílias) com os integrantes e quem de cada uma confirmou, se vão à recepção, o recado e o link do convite.',
+      description:
+        'Convites (famílias) com os integrantes e quem de cada uma confirmou, se vão à recepção, o WhatsApp, se o convite já foi enviado, o recado e o link do convite.',
       inputSchema: { busca: z.string().optional().describe('Só nomes que contêm este texto.') },
       annotations: { readOnlyHint: true },
     },
@@ -383,6 +386,7 @@ export function criarServidorMcp(api: ChamarApi, site: string, fotos: Fotos): Mc
               `- ${c.nome} (id ${c.id}) · ${c.recepcao ? 'com recepção' : 'só cerimônia'} · ` +
               `integrantes: ${c.integrantes.map((i) => `${i.livre && i.nome === i.rotulo ? `${i.nome} [nome a preencher pela família]` : i.livre ? `${i.nome} (${i.rotulo})` : i.nome}${i.vai === true ? ' ✓' : i.vai === false ? ' ✗' : ''}`).join(', ')} · ` +
               `${c.resposta ? `respondeu: ${c.integrantes.filter((i) => i.vai).length} de ${c.integrantes.length} vão${c.resposta.mensagem ? ` — “${c.resposta.mensagem}”` : ''}` : 'sem resposta'} · ` +
+              `${c.telefone ? `WhatsApp +${c.telefone}` : 'sem WhatsApp'} · ${c.enviadoEm ? 'convite enviado' : 'convite não enviado'} · ` +
               linkConvite(c.codigo),
           )
           .join('\n') || 'Nenhum convidado.',
@@ -403,13 +407,23 @@ export function criarServidorMcp(api: ChamarApi, site: string, fotos: Fotos): Mc
       .max(11)
       .describe('Todas as pessoas da família convidadas, na ordem do convite. Cada uma confirma presença separadamente.'),
     recepcao: z.boolean().describe('Convidado também para a recepção (só esses veem o endereço dela no site).'),
+    telefone: z
+      .string()
+      .max(30)
+      .optional()
+      .describe('WhatsApp da família, com DDD (ex.: "(11) 98765-4321"); de outro país, com o código do país. Vazio ("") apaga.'),
   };
 
   servidor.registerTool(
     'criar_convidado',
     { title: 'Criar convidado', description: 'Cria um convite e devolve o link para enviar ao convidado.', inputSchema: DADOS_CONVIDADO },
-    tentar(async ({ nome, integrantes, recepcao }: { nome: string; integrantes: Pessoa[]; recepcao: boolean }) => {
-      const c = await api<Convidado>('POST', '/convidados', { nome, integrantes: integrantes.map((i) => ({ nome: i.nome, livre: !!i.livre })), recepcao });
+    tentar(async ({ nome, integrantes, recepcao, telefone }: { nome: string; integrantes: Pessoa[]; recepcao: boolean; telefone?: string }) => {
+      const c = await api<Convidado>('POST', '/convidados', {
+        nome,
+        integrantes: integrantes.map((i) => ({ nome: i.nome, livre: !!i.livre })),
+        recepcao,
+        ...(telefone !== undefined ? { telefone } : {}),
+      });
       return ok(`Convite criado: ${c.nome} (id ${c.id}) · link: ${linkConvite(c.codigo)}`);
     }),
   );
@@ -419,11 +433,11 @@ export function criarServidorMcp(api: ChamarApi, site: string, fotos: Fotos): Mc
     {
       title: 'Editar convidado',
       description:
-        'Muda nome, integrantes ou recepção de um convite. Só os campos informados mudam. Os integrantes informados substituem a lista toda: ' +
+        'Muda nome, integrantes, recepção ou WhatsApp de um convite. Só os campos informados mudam. Os integrantes informados substituem a lista toda: ' +
         'quem tem o mesmo nome (ou a mesma posição, quando o nome muda) mantém a resposta dada.',
-      inputSchema: { id: z.number().int().min(1), nome: DADOS_CONVIDADO.nome.optional(), integrantes: DADOS_CONVIDADO.integrantes.optional(), recepcao: DADOS_CONVIDADO.recepcao.optional() },
+      inputSchema: { id: z.number().int().min(1), nome: DADOS_CONVIDADO.nome.optional(), integrantes: DADOS_CONVIDADO.integrantes.optional(), recepcao: DADOS_CONVIDADO.recepcao.optional(), telefone: DADOS_CONVIDADO.telefone },
     },
-    tentar(async (a: { id: number; nome?: string; integrantes?: Pessoa[]; recepcao?: boolean }) => {
+    tentar(async (a: { id: number; nome?: string; integrantes?: Pessoa[]; recepcao?: boolean; telefone?: string }) => {
       const atual = (await api<Convidado[]>('GET', '/convidados')).find((c) => c.id === a.id);
       if (!atual) throw new Error('Convidado não encontrado. Use listar_convidados para ver os ids.');
       // Keep each member's id (and answer): same name first, then the same position.
@@ -439,9 +453,14 @@ export function criarServidorMcp(api: ChamarApi, site: string, fotos: Fotos): Mc
             return { ...(mesmo ? { id: mesmo.id } : {}), nome: livre ? (mesmo?.rotulo && !p.livre ? mesmo.rotulo : p.nome) : p.nome, livre };
           })
         : atual.integrantes.map(({ id, nome, livre, rotulo }) => ({ id, nome: livre ? rotulo! : nome, livre }));
-      const c = await api<Convidado>('PUT', `/convidados/${a.id}`, { nome: a.nome ?? atual.nome, integrantes, recepcao: a.recepcao ?? atual.recepcao });
+      const c = await api<Convidado>('PUT', `/convidados/${a.id}`, {
+        nome: a.nome ?? atual.nome,
+        integrantes,
+        recepcao: a.recepcao ?? atual.recepcao,
+        ...(a.telefone !== undefined ? { telefone: a.telefone } : {}),
+      });
       return ok(
-        `Convite atualizado: ${c.nome} · ${c.recepcao ? 'com recepção' : 'só cerimônia'} · integrantes: ${c.integrantes.map((i) => (i.livre ? `${i.rotulo} [nome a preencher pela família]` : i.nome)).join(', ')}.`,
+        `Convite atualizado: ${c.nome} · ${c.recepcao ? 'com recepção' : 'só cerimônia'} · ${c.telefone ? `WhatsApp +${c.telefone}` : 'sem WhatsApp'} · integrantes: ${c.integrantes.map((i) => (i.livre ? `${i.rotulo} [nome a preencher pela família]` : i.nome)).join(', ')}.`,
       );
     }),
   );

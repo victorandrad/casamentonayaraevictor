@@ -60,8 +60,15 @@ const convidadoBody = {
       },
     },
     recepcao: { type: 'boolean' },
+    telefone: { type: 'string', maxLength: 30 },
   },
 } as const;
+
+// A number must have at least the area code and the line (10 digits), or be empty to clear it.
+const telefoneInvalido = (telefone: string | undefined) => {
+  const n = (telefone ?? '').replace(/\D/g, '').length;
+  return n > 0 && (n < 10 || n > 15);
+};
 
 const presenteBody = {
   type: 'object',
@@ -226,6 +233,7 @@ export async function adminRoutes(app: FastifyInstance) {
     const nome = req.body.nome.trim();
     if (!nome) return reply.code(400).send({ erro: 'Informe o nome do convidado.' });
     if (req.body.integrantes.some((i) => !i.nome.trim())) return reply.code(400).send({ erro: 'Informe o nome de cada integrante.' });
+    if (telefoneInvalido(req.body.telefone)) return reply.code(400).send({ erro: 'WhatsApp inválido: use o DDD e o número.' });
     return reply.code(201).send(await repo.createConvidado({ ...req.body, nome }));
   });
 
@@ -236,8 +244,14 @@ export async function adminRoutes(app: FastifyInstance) {
       const nome = req.body.nome.trim();
       if (!nome) return reply.code(400).send({ erro: 'Informe o nome do convidado.' });
       if (req.body.integrantes.some((i) => !i.nome.trim())) return reply.code(400).send({ erro: 'Informe o nome de cada integrante.' });
+      if (telefoneInvalido(req.body.telefone)) return reply.code(400).send({ erro: 'WhatsApp inválido: use o DDD e o número.' });
       return (await repo.updateConvidado(req.params.id, { ...req.body, nome })) ?? reply.code(404).send(notFound);
     },
+  );
+
+  // The panel opened WhatsApp with the invite.
+  app.post<{ Params: { id: number } }>('/convidados/:id/enviado', { schema: { params: idParams } }, async (req, reply) =>
+    (await repo.marcarConviteEnviado(req.params.id)) ?? reply.code(404).send(notFound),
   );
 
   app.delete<{ Params: { id: number } }>('/convidados/:id', { schema: { params: idParams } }, async (req, reply) =>

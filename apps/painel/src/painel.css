@@ -839,3 +839,8 @@
 .painel-item__integrantes span.is-vai { border-color: #9db58a; background: #eef4e8; color: #4d6b3a; }
 .painel-item__integrantes span.is-nao { color: var(--nv-muted); text-decoration: line-through; }
 .painel-item__integrantes em { font-style: normal; color: var(--nv-muted); }
+
+/* Invite sent by WhatsApp */
+.painel-item__enviado { color: #4f6b3e; }
+.painel-item__nao-enviado { color: var(--nv-rose-dark); }
+.painel-hint--campo { margin: -16px 0 20px; font-size: 13px; }

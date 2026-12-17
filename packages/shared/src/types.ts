@@ -102,13 +102,18 @@ export type ConvidadoAdmin = {
   limiteAcompanhantes: number;
   integrantes: Integrante[];
   recepcao: boolean;
+  // WhatsApp number, digits only with the country code ("5511987654321"); null when not filled in.
+  telefone: string | null;
+  // When the invite was last sent from the panel (WhatsApp); null if never.
+  enviadoEm: string | null;
   criadoEm: string;
   resposta: Resposta | null;
 };
 // Members in order; `id` keeps an existing member (and their answer), without it a new one is added,
 // and members left out are removed. For open members (`livre`), `nome` is the label ("Filho 1").
 export type IntegranteInput = { id?: number; nome: string; livre: boolean };
-export type ConvidadoInput = { nome: string; integrantes: IntegranteInput[]; recepcao: boolean };
+// `telefone`: left out keeps the current number; '' clears it.
+export type ConvidadoInput = { nome: string; integrantes: IntegranteInput[]; recepcao: boolean; telefone?: string };
 export type RecadoAdmin = Recado & { visivel: boolean };
 export type PresenteInput = Omit<Presente, 'id' | 'disponivel' | 'presenteados' | 'emPagamento' | 'foraDoSite'>;
 // `presentear`: whether guests can give gifts on the site (the buttons on the list and the checkout).
