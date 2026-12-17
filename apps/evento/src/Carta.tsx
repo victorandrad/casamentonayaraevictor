@@ -158,11 +158,7 @@ export function Carta({ convite, onFechar }: { convite: ConvitePublico; onFechar
           <p className="carta__lista-titulo">Vocês vão precisar de:</p>
           <ul className="carta__lista">
             <li>traje esporte fino, em tons suaves e terrosos</li>
-            {recepcao ? (
-              <li>sapatos confortáveis para a pista de dança</li>
-            ) : (
-              <li>um lenço para as lágrimas de alegria</li>
-            )}
+            <li>um lenço para as lágrimas de alegria</li>
             <li>o QR Code do convite, para a entrada</li>
             <li>muito carinho para celebrar com a gente</li>
           </ul>
