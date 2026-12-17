@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { aoMudarConvite, aoPedirLeituraDoQr, casamento, Icon, lembrarConvite, nomesDoConvite, SectionHeader } from '@nv/shared';
+import { aoMudarConvite, aoPedirLeituraDoQr, casamento, Icon, lembrarConvite, nomesDoConvite, pedirCarta, SectionHeader } from '@nv/shared';
 import { ApiError, errorMessage } from '@nv/shared/api';
 import type { ConvitePublico } from '@nv/shared/types';
 import { buscarConvite, hashParam, responderConvite } from './storage';
@@ -80,11 +80,13 @@ export default function Rsvp() {
     };
   }, []);
 
-  const carregar = async (code: string) => {
+  // `carta`: the guest opened it just now (code or QR), so the invite letter shows again.
+  const carregar = async (code: string, carta = false) => {
     setCarregando(true);
     setErro('');
     try {
       abrirConvite(await buscarConvite(code));
+      if (carta) pedirCarta();
     } catch (error) {
       setErro(error instanceof ApiError && error.status === 404 ? 'Código não encontrado. Confira com os noivos.' : errorMessage(error));
     } finally {
@@ -103,7 +105,7 @@ export default function Rsvp() {
 
   const buscar = (e: FormEvent) => {
     e.preventDefault();
-    if (codigo.trim()) carregar(codigo);
+    if (codigo.trim()) carregar(codigo, true);
   };
 
   const confirmar = async (e: FormEvent) => {
@@ -195,7 +197,7 @@ export default function Rsvp() {
               setCodigo(code);
               // Keep the personal link in the address bar, like opening it directly.
               history.replaceState(null, '', `${location.pathname}${location.search}#convite=${code}`);
-              carregar(code);
+              carregar(code, true);
             }}
           />
         )}

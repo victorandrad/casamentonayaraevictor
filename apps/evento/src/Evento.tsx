@@ -1,10 +1,12 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   abrirConvitePorCodigo,
+  aoPedirCarta,
   esquecerConvite,
   Icon,
   locais,
   MapsLink,
+  pedirCarta,
   pedirLeituraDoQr,
   SectionHeader,
   useConvite,
@@ -34,6 +36,7 @@ function AbrirConvite() {
     setErro('');
     try {
       await abrirConvitePorCodigo(codigo);
+      pedirCarta();
     } catch (error) {
       setErro(error instanceof ApiError && error.status === 404 ? 'Código não encontrado. Confira no seu convite.' : errorMessage(error));
     } finally {
@@ -88,11 +91,13 @@ export default function Evento() {
   const recepcao = convite?.recepcao ?? null;
   // Guests whose invite is for the ceremony only get a note about when to greet the couple.
   const soCerimonia = convite != null && recepcao == null;
-  // Every invite gets its letter once per device, the first time it is opened here.
+  // Every invite gets its letter the first time it is opened on this device, and again whenever the
+  // guest opens it by code or QR.
   const [carta, setCarta] = useState(false);
   useEffect(() => {
     if (convite && !cartaJaVista(convite.codigo)) setCarta(true);
   }, [convite]);
+  useEffect(() => aoPedirCarta(() => setCarta(true)), []);
   const fecharCarta = useCallback(() => setCarta(false), []);
   const cards: Array<{ icon: IconName; titulo: string; local: LocalEvento }> = [
     { icon: 'church', titulo: 'Cerimônia', local: locais.cerimonia },

@@ -9,6 +9,7 @@ import type { ConvitePublico } from './types';
 const CHAVE = 'nv_convite';
 const ABRIU = 'nv:convite';
 const LER_QR = 'nv:ler-convite';
+const CARTA = 'nv:abrir-carta';
 
 export function lembrarConvite(convite: ConvitePublico) {
   try {
@@ -49,6 +50,14 @@ export const pedirLeituraDoQr = () => window.dispatchEvent(new Event(LER_QR));
 export function aoPedirLeituraDoQr(fn: () => void): () => void {
   window.addEventListener(LER_QR, fn);
   return () => window.removeEventListener(LER_QR, fn);
+}
+
+// The guest just opened their invite (typed the code or read the QR): the letter shows every time,
+// not only the first time on this device. It lives in evento; the RSVP asks for it.
+export const pedirCarta = () => window.dispatchEvent(new Event(CARTA));
+export function aoPedirCarta(fn: () => void): () => void {
+  window.addEventListener(CARTA, fn);
+  return () => window.removeEventListener(CARTA, fn);
 }
 
 function codigoLembrado(): string | null {
