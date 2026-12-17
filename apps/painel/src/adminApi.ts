@@ -1,4 +1,4 @@
-import { casamento, nomesDoConvite } from '@nv/shared';
+import { casamento, locais, nomesDoConvite } from '@nv/shared';
 import { api, ApiError } from '@nv/shared/api';
 import type { ConvidadoAdmin } from '@nv/shared/types';
 
@@ -16,20 +16,31 @@ export async function adminApi<T>(...args: Parameters<typeof api>): Promise<T> {
 
 export const inviteLink = (codigo: string) => `${location.origin}/#convite=${codigo}`;
 
-// The invite as a WhatsApp message, greeting the family's people by name. With the family's number it
-// opens that conversation directly; without it, WhatsApp asks who to send it to. It never mentions
-// the reception: the invite link shows it only to those invited.
+// The invite as a WhatsApp message, greeting the family's people by name, in WhatsApp's own formatting
+// (*bold*, _italic_). With the family's number it opens that conversation directly; without it,
+// WhatsApp asks who to send it to. It never mentions the reception: the invite link shows it only to
+// those invited.
 export function whatsappLink(c: Pick<ConvidadoAdmin, 'nome' | 'codigo' | 'integrantes' | 'telefone'>) {
   const voces = c.integrantes.length > 1;
+  const { cerimonia } = locais;
   const texto = [
-    `Olá, ${nomesDoConvite(c)}!`,
+    `Olá, ${nomesDoConvite(c)}! 💛`,
     '',
-    `Com muito carinho, convidamos ${voces ? 'vocês' : 'você'} para o nosso casamento, em ${casamento.dataExtenso}.`,
+    `Com muita alegria, ${voces ? 'convidamos vocês' : 'convidamos você'} para o nosso casamento!`,
     '',
-    `Abra o seu convite e confirme a presença por aqui: ${inviteLink(c.codigo)}`,
-    `Código do convite: ${c.codigo}`,
+    `📅 *${casamento.diaSemana}, ${casamento.dataExtenso}*`,
+    `⛪ ${cerimonia.nome} · ${cerimonia.horario}`,
+    `📍 ${cerimonia.linhas.slice(1).join(' · ')}`,
     '',
-    'Nayara & Victor',
+    `${voces ? 'O convite de vocês' : 'O seu convite'} está esperando aqui, com todos os detalhes:`,
+    inviteLink(c.codigo),
+    '',
+    `Por lá dá para confirmar a presença${voces ? ' de cada um' : ''} até *${casamento.rsvpAte}*. Se pedir, o código é *${c.codigo}*.`,
+    '',
+    `Vai ser muito especial ter ${voces ? 'vocês' : 'você'} com a gente nesse dia!`,
+    '',
+    `Com carinho,`,
+    `_${casamento.noiva} & ${casamento.noivo}_`,
   ].join('\n');
   return `https://wa.me/${c.telefone ?? ''}?text=${encodeURIComponent(texto)}`;
 }
