@@ -235,7 +235,7 @@ export default function Rsvp() {
                 <InviteQr code={convite.codigo} />
                 <p className="rsvp-invite__code">{convite.codigo}</p>
                 <p className="rsvp-invite__hint">
-                  Apresente este QR Code na entrada para validar sua presença. Salve uma captura de tela ou imprima.
+                  É o mesmo QR Code do seu convite impresso. Na entrada, apresente um dos dois para validar sua presença.
                 </p>
               </div>
             )}

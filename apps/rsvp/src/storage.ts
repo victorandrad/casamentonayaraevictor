@@ -21,6 +21,8 @@ export function hashParam(name: 'convite' | 'checkin'): string | null {
   return location.hash.match(new RegExp(`${name}=([A-Za-z0-9-]+)`))?.[1] ?? null;
 }
 
-export function checkinUrl(code: string) {
-  return `${location.origin}${location.pathname}#checkin=${code}`;
+// The same link the printed invite's QR carries, so the QR on screen and the printed one are identical;
+// the door scanner reads the code from either.
+export function conviteUrl(code: string) {
+  return `${location.origin}/#convite=${code}`;
 }

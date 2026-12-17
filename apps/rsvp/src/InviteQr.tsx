@@ -1,11 +1,11 @@
 import { useMemo } from 'react';
 import qrcode from 'qrcode-generator';
-import { checkinUrl } from './storage';
+import { conviteUrl } from './storage';
 
 export function InviteQr({ code }: { code: string }) {
   const src = useMemo(() => {
     const qr = qrcode(0, 'M');
-    qr.addData(checkinUrl(code));
+    qr.addData(conviteUrl(code));
     qr.make();
     return qr.createDataURL(6, 0);
   }, [code]);
