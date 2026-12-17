@@ -147,6 +147,7 @@
 .evento-roteiro__erro { margin: 10px 0 0; font-size: 14px; color: #a14c44; }
 .evento-roteiro__qr { margin-top: 14px; display: inline-flex; align-items: center; gap: 8px; }
 @media (max-width: 520px) {
+  .evento-roteiro.nv-card { padding: 34px 20px; }
   .evento-roteiro__campo { flex-direction: column; }
   .evento-roteiro__campo .nv-btn { padding: 17px 30px; }
   .evento-roteiro__qr { width: 100%; justify-content: center; padding-left: 14px; padding-right: 14px; letter-spacing: 1px; white-space: nowrap; }

@@ -9,6 +9,7 @@ import { Petals } from './components/Petals';
 import { Footer } from './components/Footer';
 import { MapaMaroto } from './components/MapaMaroto';
 import { AvisoCookies } from './components/AvisoCookies';
+import { LembretePresenca } from './components/LembretePresenca';
 import { ancorarAoCarregar, abreNumaSecao, linksDeSecaoSemHash } from './ancora';
 
 const Evento = lazy(() => import('evento/Evento'));
@@ -117,6 +118,7 @@ export function App() {
       <Petals />
       <RemoteSlot name="rsvp/Portaria" component={Portaria} />
       <AvisoCookies />
+      {!mapa && <LembretePresenca />}
       {mapa && <MapaMaroto onFim={fecharMapa} />}
     </>
   );

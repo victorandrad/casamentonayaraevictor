@@ -63,8 +63,10 @@
 .rsvp-pessoa__opcoes .rsvp-choice__btn { flex: none; padding: 8px 14px; font-size: 13px; }
 .rsvp-pessoa__input { grid-column: 1 / -1; margin: 0; font-size: 16px; }
 @media (max-width: 420px) {
-  .rsvp-pessoa { grid-template-columns: 1fr; padding: 12px; }
-  .rsvp-pessoa__opcoes .rsvp-choice__btn { flex: 1; }
+  .rsvp-card.nv-card,
+  .rsvp-done.nv-card { padding: 34px 20px; }
+  .rsvp-pessoa { grid-template-columns: 1fr; gap: 8px; padding: 10px 12px; }
+  .rsvp-pessoa__opcoes .rsvp-choice__btn { flex: 1; padding: 7px 10px; }
 }
 .rsvp-quem { text-align: left; max-width: 360px; margin: -8px auto 24px; font-size: 15px; line-height: 1.6; color: var(--nv-text); }
 .rsvp-quem p { margin: 0 0 8px; }

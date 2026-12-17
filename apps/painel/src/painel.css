@@ -585,6 +585,8 @@
   .painel-modal__campos { grid-template-columns: 1fr; }
   .painel-modal__rodape { justify-content: stretch; }
   .painel-modal__rodape > * { flex: 1; }
+  .painel-modal__rodape .nv-btn,
+  .painel-modal__rodape .nv-btn-ghost { padding: 12px 10px; letter-spacing: 1px; white-space: nowrap; }
 }
 
 /* Gift categories */
@@ -825,6 +827,7 @@
 @media (max-width: 520px) {
   .painel-integrantes li { grid-template-columns: 1fr auto; }
   .painel-integrantes li .nv-input { grid-column: 1 / -1; }
+  .painel-integrantes li .nv-input { padding-top: 11px; padding-bottom: 11px; }
 }
 .painel-item__integrantes { display: flex; flex-wrap: wrap; gap: 4px 6px; margin: 8px 0 0; font-size: 13px; }
 .painel-item__integrantes span {

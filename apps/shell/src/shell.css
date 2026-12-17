@@ -453,3 +453,45 @@
 .shell-cookies__acoes .nv-btn-ghost { padding: 10px 18px; }
 .shell-cookies__detalhes { margin-left: auto; background: none; border: 0; padding: 4px; font-family: var(--nv-sans); font-size: 12px; letter-spacing: 1px; text-transform: uppercase; color: var(--nv-rose-link); cursor: pointer; }
 .shell-cookies__detalhes:hover { color: var(--nv-rose-deep); }
+
+/* Reminder to answer the RSVP */
+.shell-lembrete {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(16px, env(safe-area-inset-bottom));
+  z-index: 60;
+  display: flex;
+  gap: 14px;
+  width: min(380px, calc(100vw - 32px));
+  padding: 20px 22px;
+  border: 1px solid var(--nv-blush-line);
+  border-radius: 18px;
+  background: rgba(253, 250, 247, 0.97);
+  backdrop-filter: blur(8px);
+  box-shadow: 0 24px 48px -24px rgba(143, 84, 78, 0.55);
+  font-family: var(--nv-sans);
+  color: var(--nv-text);
+  animation: nv-fade-up 0.5s var(--nv-ease) both;
+}
+.shell-lembrete__icone {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  background: var(--nv-blush, #f4e9e6);
+  color: var(--nv-rose-deep);
+}
+.shell-lembrete__titulo { margin: 2px 0 6px; font-family: var(--nv-serif); font-size: 19px; line-height: 1.3; color: var(--nv-ink); }
+.shell-lembrete__texto { margin: 0; font-size: 13.5px; line-height: 1.6; }
+.shell-lembrete__acoes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 14px; }
+.shell-lembrete__acoes .nv-btn { padding: 10px 18px; font-size: 11.5px; text-decoration: none; }
+@media (max-width: 520px) {
+  .shell-lembrete { right: 10px; left: 10px; width: auto; bottom: max(10px, env(safe-area-inset-bottom)); align-items: center; gap: 12px; padding: 12px 14px; }
+  .shell-lembrete__icone { width: 34px; height: 34px; }
+  .shell-lembrete__titulo { margin: 0; font-size: 16px; }
+  .shell-lembrete__texto { display: none; }
+  .shell-lembrete__acoes { margin-top: 8px; }
+  .shell-lembrete__acoes .nv-btn { padding: 8px 16px; font-size: 11px; }
+}
