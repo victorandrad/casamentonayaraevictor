@@ -1,13 +1,26 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { aoMudarConvite, aoPedirLeituraDoQr, casamento, Icon, lembrarConvite, SectionHeader } from '@nv/shared';
+import { aoMudarConvite, aoPedirLeituraDoQr, casamento, Icon, lembrarConvite, nomesDoConvite, SectionHeader } from '@nv/shared';
 import { ApiError, errorMessage } from '@nv/shared/api';
-import type { ConvitePublico, StatusResposta } from '@nv/shared/types';
+import type { ConvitePublico } from '@nv/shared/types';
 import { buscarConvite, hashParam, responderConvite } from './storage';
 import { InviteQr } from './InviteQr';
 import { LeitorConvite } from './LeitorConvite';
 import './rsvp.css';
 
-type Form = { status: StatusResposta; acompanhantes: number; mensagem: string };
+// Each member of the family is marked as going or not; open members ("Filho 1") get their name typed.
+type Pessoa = { vai: boolean | null; nome: string };
+type Form = { pessoas: Record<number, Pessoa>; mensagem: string };
+
+const formVazio: Form = { pessoas: {}, mensagem: '' };
+function formDe(c: ConvitePublico | null): Form {
+  if (!c) return formVazio;
+  return {
+    pessoas: Object.fromEntries(
+      c.integrantes.map((i) => [i.id, { vai: c.resposta ? i.vai : null, nome: i.livre && i.nome !== i.rotulo ? i.nome : '' }]),
+    ),
+    mensagem: c.resposta?.mensagem ?? '',
+  };
+}
 
 // Scrolls to the RSVP section and keeps it aligned for a moment, since the
 // sections above it (other microfrontends) may still be loading and push it
@@ -33,7 +46,7 @@ function levarAteRsvp() {
 
 export default function Rsvp() {
   const [convite, setConvite] = useState<ConvitePublico | null>(null);
-  const [form, setForm] = useState<Form>({ status: 'sim', acompanhantes: 0, mensagem: '' });
+  const [form, setForm] = useState<Form>(formVazio);
   const [editando, setEditando] = useState(false);
   const [codigo, setCodigo] = useState('');
   const [erro, setErro] = useState('');
@@ -44,7 +57,7 @@ export default function Rsvp() {
   const mostrarConvite = (c: ConvitePublico | null) => {
     aberto.current = c;
     setConvite(c);
-    setForm(c?.resposta ? { status: c.resposta.status, acompanhantes: c.resposta.acompanhantes, mensagem: c.resposta.mensagem } : { status: 'sim', acompanhantes: 0, mensagem: '' });
+    setForm(formDe(c));
     setEditando(!c?.resposta);
     setErro('');
     if (!c) setCodigo('');
@@ -96,10 +109,21 @@ export default function Rsvp() {
   const confirmar = async (e: FormEvent) => {
     e.preventDefault();
     if (!convite) return;
+    const semEscolha = convite.integrantes.filter((i) => form.pessoas[i.id]?.vai == null);
+    if (semEscolha.length) {
+      return setErro(convite.integrantes.length === 1 ? 'Diga se você vai.' : 'Marque quem vai e quem não vai, para cada pessoa.');
+    }
+    const semNome = convite.integrantes.find((i) => i.livre && form.pessoas[i.id].vai && !form.pessoas[i.id].nome.trim());
+    if (semNome) return setErro(`Escreva o nome de quem vai no lugar de “${semNome.rotulo}”.`);
     setCarregando(true);
     setErro('');
     try {
-      abrirConvite(await responderConvite(convite.codigo, form));
+      const integrantes = convite.integrantes.map((i) => ({
+        id: i.id,
+        vai: !!form.pessoas[i.id].vai,
+        ...(i.livre && form.pessoas[i.id].nome.trim() ? { nome: form.pessoas[i.id].nome.trim() } : {}),
+      }));
+      abrirConvite(await responderConvite(convite.codigo, { integrantes, mensagem: form.mensagem }));
     } catch (error) {
       setErro(errorMessage(error));
     } finally {
@@ -107,7 +131,16 @@ export default function Rsvp() {
     }
   };
 
-  const set = <K extends keyof Form>(key: K, value: Form[K]) => setForm((f) => ({ ...f, [key]: value }));
+  const setPessoa = (id: number, dados: Partial<Pessoa>) => {
+    setErro('');
+    setForm((f) => ({ ...f, pessoas: { ...f.pessoas, [id]: { ...f.pessoas[id], ...dados } } }));
+  };
+  const marcarTodos = (vai: boolean) => {
+    setErro('');
+    setForm((f) => ({ ...f, pessoas: Object.fromEntries(Object.entries(f.pessoas).map(([id, p]) => [id, { ...p, vai }])) }));
+  };
+  const vao = convite?.integrantes.filter((i) => i.vai) ?? [];
+  const naoVao = convite?.integrantes.filter((i) => i.vai === false) ?? [];
   const respondeu = convite?.resposta && !editando;
 
   return (
@@ -119,7 +152,7 @@ export default function Rsvp() {
           </p>
         </SectionHeader>
 
-        {convite && <p className="nv-italic rsvp-greeting">Olá, {convite.nome}!</p>}
+        {convite && <p className="nv-italic rsvp-greeting">Olá, {nomesDoConvite(convite)}!</p>}
 
         {!convite && (
           <form className="nv-card rsvp-card" onSubmit={buscar}>
@@ -177,9 +210,25 @@ export default function Rsvp() {
             </h3>
             <p className="rsvp-done__text">
               {convite.resposta!.status === 'sim'
-                ? 'Mal podemos esperar para celebrar com você.'
+                ? 'Mal podemos esperar para celebrar com vocês.'
                 : 'Sentiremos sua falta. Obrigado por nos avisar com carinho.'}
             </p>
+            {convite.integrantes.length > 1 && (
+              <div className="rsvp-quem">
+                {vao.length > 0 && (
+                  <p>
+                    <span>{vao.length === 1 ? 'Vai' : `Vão ${vao.length}`}</span>
+                    {vao.map((i) => i.nome).join(', ')}
+                  </p>
+                )}
+                {naoVao.length > 0 && (
+                  <p>
+                    <span>Não {naoVao.length === 1 ? 'vai' : 'vão'}</span>
+                    {naoVao.map((i) => i.nome).join(', ')}
+                  </p>
+                )}
+              </div>
+            )}
             {convite.resposta!.status === 'sim' && (
               <div className="rsvp-invite">
                 <p className="nv-eyebrow">Seu convite digital</p>
@@ -203,46 +252,58 @@ export default function Rsvp() {
             </label>
             <input id="rsvp-nome" className="nv-input" value={convite.nome} readOnly />
 
-            <label className="nv-label">Você vai comparecer?</label>
-            <div className="rsvp-choice">
-              {(
-                [
-                  ['sim', 'Sim, estarei lá'],
-                  ['nao', 'Não poderei ir'],
-                ] as const
-              ).map(([value, label]) => (
-                <button
-                  key={value}
-                  type="button"
-                  className={form.status === value ? 'rsvp-choice__btn is-active' : 'rsvp-choice__btn'}
-                  aria-pressed={form.status === value}
-                  onClick={() => set('status', value)}
-                >
-                  {label}
-                </button>
-              ))}
+            <div className="rsvp-quem-vai">
+              <span className="nv-label">{convite.integrantes.length === 1 ? 'Você vai comparecer?' : 'Quem vai?'}</span>
+              {convite.integrantes.length > 1 && (
+                <span className="rsvp-atalhos">
+                  <button type="button" onClick={() => marcarTodos(true)}>
+                    Todos vão
+                  </button>
+                  <button type="button" onClick={() => marcarTodos(false)}>
+                    Ninguém poderá ir
+                  </button>
+                </span>
+              )}
             </div>
-
-            {form.status === 'sim' && convite.limiteAcompanhantes > 0 && (
-              <>
-                <label className="nv-label" htmlFor="rsvp-acomp">
-                  Acompanhantes
-                </label>
-                <select
-                  id="rsvp-acomp"
-                  className="nv-input"
-                  value={form.acompanhantes}
-                  onChange={(e) => set('acompanhantes', Number(e.target.value))}
-                >
-                  <option value={0}>Somente eu</option>
-                  {Array.from({ length: convite.limiteAcompanhantes }, (_, i) => i + 1).map((n) => (
-                    <option key={n} value={n}>
-                      +{n} acompanhante{n > 1 ? 's' : ''}
-                    </option>
-                  ))}
-                </select>
-              </>
-            )}
+            <ul className="rsvp-pessoas">
+              {convite.integrantes.map((i) => {
+                const pessoa = form.pessoas[i.id] ?? { vai: null, nome: '' };
+                const nome = i.livre ? pessoa.nome.trim() || i.rotulo : i.nome;
+                return (
+                  <li key={i.id} className={pessoa.vai ? 'rsvp-pessoa is-vai' : pessoa.vai === false ? 'rsvp-pessoa is-nao' : 'rsvp-pessoa'}>
+                    <span className="rsvp-pessoa__nome">{convite.integrantes.length === 1 ? convite.nome : nome}</span>
+                    <span className="rsvp-pessoa__opcoes" role="group" aria-label={`${nome} vai?`}>
+                      {(
+                        [
+                          [true, 'Vai'],
+                          [false, 'Não vai'],
+                        ] as const
+                      ).map(([vai, rotulo]) => (
+                        <button
+                          key={rotulo}
+                          type="button"
+                          className={pessoa.vai === vai ? 'rsvp-choice__btn is-active' : 'rsvp-choice__btn'}
+                          aria-pressed={pessoa.vai === vai}
+                          onClick={() => setPessoa(i.id, { vai })}
+                        >
+                          {rotulo}
+                        </button>
+                      ))}
+                    </span>
+                    {i.livre && pessoa.vai && (
+                      <input
+                        className="nv-input rsvp-pessoa__input"
+                        aria-label={`Nome de quem vai no lugar de ${i.rotulo}`}
+                        placeholder={`Nome (${i.rotulo})`}
+                        value={pessoa.nome}
+                        maxLength={80}
+                        onChange={(e) => setPessoa(i.id, { nome: e.target.value })}
+                      />
+                    )}
+                  </li>
+                );
+              })}
+            </ul>
 
             <label className="nv-label" htmlFor="rsvp-msg">
               Recado para os noivos (opcional)
@@ -251,7 +312,7 @@ export default function Rsvp() {
               id="rsvp-msg"
               className="nv-input"
               value={form.mensagem}
-              onChange={(e) => set('mensagem', e.target.value)}
+              onChange={(e) => setForm((f) => ({ ...f, mensagem: e.target.value }))}
               placeholder="Deixe uma mensagem carinhosa"
               maxLength={600}
               rows={3}

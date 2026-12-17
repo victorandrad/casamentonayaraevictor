@@ -1,4 +1,4 @@
-import { useState, type FormEvent } from 'react';
+import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import {
   abrirConvitePorCodigo,
   esquecerConvite,
@@ -12,6 +12,7 @@ import {
 } from '@nv/shared';
 import { ApiError, errorMessage } from '@nv/shared/api';
 import type { LocalEvento } from '@nv/shared/types';
+import { Carta, cartaJaVista } from './Carta';
 import './evento.css';
 
 // Google Maps route from the church to the reception, for guests invited to both.
@@ -20,7 +21,7 @@ const rota = (de: LocalEvento, para: LocalEvento) =>
   `https://www.google.com/maps/dir/?api=1&origin=${endereco(de)}&destination=${endereco(para)}&travelmode=driving`;
 
 // Guests who reach the site without their invite link see only the ceremony. This card lets them
-// open their invite (code or QR) to find out whether their day also includes the reception.
+// open their invite (code or QR). It never mentions the reception: guests not invited to it must not learn of it.
 function AbrirConvite() {
   const [codigo, setCodigo] = useState('');
   const [erro, setErro] = useState('');
@@ -45,10 +46,9 @@ function AbrirConvite() {
       <div className="evento-roteiro__icon" aria-hidden>
         <Icon name="envelope" size={26} />
       </div>
-      <h3 className="evento-roteiro__title">Qual é o seu roteiro?</h3>
+      <h3 className="evento-roteiro__title">Abra o seu convite</h3>
       <p className="evento-roteiro__text">
-        Alguns convites são para a cerimônia e outros também para a recepção. Abra o seu para ver o endereço de cada
-        parte do seu dia.
+        Digite o código impresso no seu convite ou leia o QR Code para ver os detalhes do seu dia.
       </p>
       <div className="evento-roteiro__campo">
         <label className="nv-sr-only" htmlFor="evento-codigo">
@@ -67,7 +67,7 @@ function AbrirConvite() {
           autoCapitalize="characters"
         />
         <button type="submit" className="nv-btn" disabled={buscando}>
-          {buscando ? 'Abrindo…' : 'Ver meu roteiro'}
+          {buscando ? 'Abrindo…' : 'Abrir convite'}
         </button>
       </div>
       {erro && (
@@ -88,6 +88,12 @@ export default function Evento() {
   const recepcao = convite?.recepcao ?? null;
   // Guests whose invite is for the ceremony only get a note about when to greet the couple.
   const soCerimonia = convite != null && recepcao == null;
+  // Every invite gets its letter once per device, the first time it is opened here.
+  const [carta, setCarta] = useState(false);
+  useEffect(() => {
+    if (convite && !cartaJaVista(convite.codigo)) setCarta(true);
+  }, [convite]);
+  const fecharCarta = useCallback(() => setCarta(false), []);
   const cards: Array<{ icon: IconName; titulo: string; local: LocalEvento }> = [
     { icon: 'church', titulo: 'Cerimônia', local: locais.cerimonia },
     ...(recepcao ? [{ icon: 'cheers' as const, titulo: 'Recepção', local: recepcao }] : []),
@@ -101,18 +107,21 @@ export default function Evento() {
         {convite && (
           <div className="evento-convite nv-fade-up">
             <p className="evento-convite__nome">
-              Roteiro do convite de <strong>{convite.nome}</strong>
+              Convite de <strong>{convite.nome}</strong>
             </p>
-            <p className="evento-convite__etapas">
-              <span>
-                <Icon name="church" size={15} /> Cerimônia
-              </span>
-              {recepcao && (
+            {recepcao && (
+              <p className="evento-convite__etapas">
+                <span>
+                  <Icon name="church" size={15} /> Cerimônia
+                </span>
                 <span>
                   <Icon name="cheers" size={15} /> Recepção
                 </span>
-              )}
-            </p>
+              </p>
+            )}
+            <button type="button" className="evento-convite__trocar" onClick={() => setCarta(true)}>
+              Rever a carta
+            </button>
             <button type="button" className="evento-convite__trocar" onClick={esquecerConvite}>
               Não é o seu convite?
             </button>
@@ -148,6 +157,7 @@ export default function Evento() {
         )}
         {soCerimonia && <p className="evento-aviso nv-reveal">Os noivos receberão os cumprimentos após a cerimônia.</p>}
         {!convite && <AbrirConvite />}
+        {carta && convite && <Carta convite={convite} onFechar={fecharCarta} />}
       </div>
     </section>
   );

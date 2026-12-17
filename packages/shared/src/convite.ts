@@ -81,3 +81,10 @@ export function useConvite(): ConvitePublico | null {
   }, []);
   return convite;
 }
+
+// How to greet the invite's people: their names ("Maria, João e Miguel"), leaving out members whose
+// name the family hasn't typed yet; the invite title when there are none.
+export function nomesDoConvite(convite: Pick<ConvitePublico, 'nome' | 'integrantes'>): string {
+  const nomes = convite.integrantes.filter((i) => !i.livre || i.nome !== i.rotulo).map((i) => i.nome);
+  return nomes.length ? new Intl.ListFormat('pt-BR', { style: 'long', type: 'conjunction' }).format(nomes) : convite.nome;
+}

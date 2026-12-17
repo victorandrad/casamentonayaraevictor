@@ -36,7 +36,7 @@ export function Resumo({ onIr }: { onIr: (aba: 'convidados' | 'recados' | 'prese
             <div className="painel-stat painel-stat--destaque">
               <span className="painel-stat__value">{data.pessoasConfirmadas}</span>
               <span className="painel-stat__label">pessoas confirmadas</span>
-              <span className="painel-stat__hint">contando acompanhantes</span>
+              <span className="painel-stat__hint">pessoa por pessoa</span>
             </div>
             <div className="painel-stat">
               <span className="painel-stat__value">{data.confirmados}</span>

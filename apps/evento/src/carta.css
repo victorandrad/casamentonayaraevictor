@@ -1,0 +1,369 @@
+/* The reception letter: envelopes flying in, one landing, the flip, the wax seal and the letter. */
+.carta {
+  --carta-papel: #efe3c6;
+  --carta-papel-escuro: #e2d1ab;
+  --carta-tinta: #1f4b38;
+  --carta-texto: #3b3128;
+  --carta-cera: #8e2b26;
+  position: fixed;
+  inset: 0;
+  z-index: 1100;
+  display: grid;
+  place-items: center;
+  padding: max(70px, calc(env(safe-area-inset-top) + 64px)) 16px 20px;
+  background: radial-gradient(ellipse at 50% 40%, rgba(46, 36, 28, 0.66), rgba(24, 18, 14, 0.86));
+  backdrop-filter: blur(3px);
+  -webkit-backdrop-filter: blur(3px);
+  overflow: hidden;
+  animation: carta-surgir 0.5s ease both;
+}
+.carta__cena,
+.carta__leitura { grid-area: 1 / 1; }
+@keyframes carta-surgir {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+.carta__fechar {
+  position: absolute;
+  top: max(14px, env(safe-area-inset-top));
+  right: 14px;
+  z-index: 5;
+  width: 44px;
+  height: 44px;
+  border-radius: 50%;
+  border: 1px solid rgba(239, 227, 198, 0.45);
+  background: rgba(24, 18, 14, 0.35);
+  color: var(--carta-papel);
+  font-size: 26px;
+  line-height: 1;
+  cursor: pointer;
+}
+
+/* The flock: small envelopes crossing the screen before the letter lands */
+.carta__revoada { position: absolute; inset: 0; pointer-events: none; }
+.carta__voando {
+  position: absolute;
+  left: 0;
+  top: var(--y);
+  width: 64px;
+  height: 42px;
+  border-radius: 3px;
+  background: linear-gradient(160deg, var(--carta-papel), var(--carta-papel-escuro));
+  box-shadow: 0 6px 14px rgba(0, 0, 0, 0.35);
+  opacity: 0;
+  animation: carta-voar var(--t, 1.8s) cubic-bezier(0.45, 0.05, 0.35, 1) var(--d) both;
+}
+.carta__voando::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  clip-path: polygon(0 0, 100% 0, 50% 58%);
+  background: var(--carta-papel-escuro);
+  border-radius: 3px;
+}
+.carta__voando::after {
+  content: '';
+  position: absolute;
+  left: 50%;
+  top: 50%;
+  width: 11px;
+  height: 11px;
+  margin: -6px 0 0 -6px;
+  border-radius: 50%;
+  background: var(--carta-cera);
+}
+@keyframes carta-voar {
+  0% { opacity: 0; transform: translate(-90px, 0) rotate(var(--r)); }
+  12% { opacity: 1; }
+  50% { transform: translate(52vw, var(--sobe)) rotate(calc(var(--r) * -1)); }
+  88% { opacity: 1; }
+  100% { opacity: 0; transform: translate(calc(100vw + 90px), 0) rotate(var(--r)); }
+}
+.carta__voando--1 { --y: 14%; --d: 0s; --r: -14deg; --sobe: -40px; }
+.carta__voando--2 { --y: 66%; --d: 0.18s; --r: 10deg; --sobe: -70px; --t: 1.6s; }
+.carta__voando--3 { --y: 34%; --d: 0.35s; --r: -6deg; --sobe: 30px; --t: 2s; }
+.carta__voando--4 { --y: 82%; --d: 0.5s; --r: 18deg; --sobe: -50px; }
+.carta__voando--5 { --y: 22%; --d: 0.7s; --r: 8deg; --sobe: 60px; --t: 1.5s; }
+.carta__voando--6 { --y: 52%; --d: 0.85s; --r: -18deg; --sobe: -30px; --t: 1.7s; }
+.carta__voando--7 { --y: 6%; --d: 1s; --r: 12deg; --sobe: 40px; --t: 1.6s; }
+
+/* The envelope */
+.carta__cena {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 22px;
+  perspective: 1400px;
+}
+.carta__envelope {
+  position: relative;
+  width: min(86vw, 440px);
+  aspect-ratio: 1.6;
+  transform-style: preserve-3d;
+  transition: transform 0.9s cubic-bezier(0.3, 0.7, 0.2, 1);
+}
+.carta--chegando .carta__envelope { animation: carta-pousar 1.5s cubic-bezier(0.25, 0.8, 0.3, 1) 1.05s both; }
+@keyframes carta-pousar {
+  0% { opacity: 0; transform: translate(-40vw, -90vh) rotate(-38deg) scale(0.35); }
+  55% { opacity: 1; transform: translate(4vw, 4vh) rotate(7deg) scale(1.04); }
+  75% { transform: translate(-1vw, -1vh) rotate(-3deg) scale(0.99); }
+  100% { transform: none; }
+}
+.carta--virada .carta__envelope,
+.carta--abrindo .carta__envelope,
+.carta--aberta .carta__envelope { transform: rotateY(180deg); }
+
+.carta__frente,
+.carta__verso {
+  position: absolute;
+  inset: 0;
+  border-radius: 6px;
+  backface-visibility: hidden;
+  -webkit-backface-visibility: hidden;
+  box-shadow: 0 24px 50px rgba(0, 0, 0, 0.45);
+}
+.carta__frente {
+  display: block;
+  width: 100%;
+  padding: 0;
+  border: 0;
+  text-align: left;
+  font: inherit;
+  cursor: pointer;
+  background:
+    radial-gradient(ellipse at 20% 15%, rgba(255, 255, 255, 0.5), transparent 55%),
+    radial-gradient(ellipse at 85% 90%, rgba(160, 120, 70, 0.18), transparent 60%),
+    linear-gradient(170deg, var(--carta-papel), var(--carta-papel-escuro));
+}
+.carta__frente:disabled { cursor: default; }
+.carta__selo-postal {
+  position: absolute;
+  top: 9%;
+  right: 7%;
+  width: 15%;
+  aspect-ratio: 0.82;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  border: 2px dashed rgba(31, 75, 56, 0.55);
+  border-radius: 2px;
+  font-family: 'IM Fell English SC', serif;
+  font-size: clamp(11px, 3vw, 15px);
+  line-height: 1.1;
+  color: var(--carta-tinta);
+  transform: rotate(4deg);
+}
+.carta__sobrescrito {
+  position: absolute;
+  left: 11%;
+  right: 22%;
+  top: 30%;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-family: 'IM Fell English', serif;
+  font-style: italic;
+  font-size: clamp(14px, 3.9vw, 19px);
+  line-height: 1.35;
+  color: var(--carta-tinta);
+}
+.carta__para { font-style: normal; font-size: 1.12em; }
+
+.carta__verso {
+  transform: rotateY(180deg);
+  background: linear-gradient(180deg, #cdb88f, #bca478);
+}
+.carta__papel {
+  background:
+    radial-gradient(ellipse at 30% 10%, rgba(255, 255, 255, 0.55), transparent 60%),
+    linear-gradient(175deg, #f6ecd6, var(--carta-papel));
+}
+.carta__papel--saindo {
+  position: absolute;
+  left: 6%;
+  right: 6%;
+  top: 7%;
+  bottom: 5%;
+  z-index: 1;
+  display: flex;
+  justify-content: center;
+  padding-top: 7%;
+  border-radius: 3px;
+  box-shadow: 0 -2px 8px rgba(0, 0, 0, 0.18);
+  font-family: 'IM Fell English', serif;
+  font-size: 15px;
+  color: rgba(31, 75, 56, 0.75);
+  /* the fold of the letter, a third of the way down */
+  background:
+    linear-gradient(180deg, transparent 49%, rgba(120, 90, 50, 0.16) 50%, rgba(255, 255, 255, 0.35) 51%, transparent 53%),
+    radial-gradient(ellipse at 30% 10%, rgba(255, 255, 255, 0.55), transparent 60%),
+    linear-gradient(175deg, #f6ecd6, var(--carta-papel));
+}
+.carta__bolso {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  border-radius: 0 0 6px 6px;
+  filter: drop-shadow(0 -2px 3px rgba(0, 0, 0, 0.18));
+  clip-path: polygon(0 28%, 50% 64%, 100% 28%, 100% 100%, 0 100%);
+  background: linear-gradient(170deg, var(--carta-papel), var(--carta-papel-escuro));
+}
+.carta__aba {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 66%;
+  z-index: 3;
+  border-radius: 6px 6px 0 0;
+  clip-path: polygon(0 0, 100% 0, 50% 100%);
+  transform-origin: top center;
+  background: linear-gradient(185deg, #f3e8cf, #dcc89f);
+  filter: drop-shadow(0 3px 3px rgba(0, 0, 0, 0.2));
+  transition: transform 0.6s cubic-bezier(0.4, 0, 0.2, 1) 0.2s, z-index 0s linear 0.5s;
+}
+.carta__selo {
+  position: absolute;
+  left: 50%;
+  top: 66%;
+  z-index: 4;
+  width: 70px;
+  height: 70px;
+  margin: -35px 0 0 -35px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  border: 0;
+  border-radius: 46% 54% 50% 50% / 52% 48% 52% 48%;
+  background: radial-gradient(circle at 38% 32%, #b8463d, var(--carta-cera) 55%, #5e1714);
+  box-shadow:
+    inset 0 0 0 6px rgba(94, 23, 20, 0.45),
+    inset 0 0 0 8px rgba(214, 120, 105, 0.25),
+    0 4px 10px rgba(0, 0, 0, 0.35);
+  font-family: 'IM Fell English', serif;
+  font-size: 21px;
+  color: #f1c7b4;
+  text-shadow: 0 -1px 0 rgba(0, 0, 0, 0.45);
+  cursor: pointer;
+  transition: transform 0.45s ease, opacity 0.45s ease;
+}
+.carta__selo i { font-size: 15px; margin: 0 1px; }
+.carta__selo:disabled { cursor: default; }
+.carta--virada .carta__selo { animation: carta-pulsar 1.6s ease-in-out 0.9s infinite; }
+@keyframes carta-pulsar {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.08); }
+}
+/* Opening: the seal breaks, the flap lifts, the letter slides up */
+.carta--abrindo .carta__selo,
+.carta--aberta .carta__selo { transform: scale(1.5) rotate(-20deg); opacity: 0; }
+.carta--abrindo .carta__aba,
+.carta--aberta .carta__aba { transform: rotateX(180deg); z-index: 0; }
+/* The sheet slides up out of the pocket, with a small hesitation as it clears the edge */
+.carta--abrindo .carta__papel--saindo { animation: carta-sair 0.95s cubic-bezier(0.45, 0, 0.2, 1) 0.75s both; }
+.carta--aberta .carta__papel--saindo { transform: translateY(-72%); }
+@keyframes carta-sair {
+  0% { transform: translateY(0); }
+  70% { transform: translateY(-76%); }
+  100% { transform: translateY(-72%); }
+}
+/* Then the envelope falls away while the sheet unfolds in front of it */
+.carta--aberta .carta__cena { pointer-events: none; animation: carta-cair 0.7s cubic-bezier(0.5, 0, 0.75, 0) both; }
+@keyframes carta-cair {
+  to { opacity: 0; transform: translateY(45vh) rotate(6deg); }
+}
+.carta__dica {
+  min-height: 1.4em;
+  margin: 0;
+  font-family: 'IM Fell English', serif;
+  font-style: italic;
+  font-size: 17px;
+  letter-spacing: 0.5px;
+  color: var(--carta-papel);
+  animation: carta-surgir 0.6s ease both;
+}
+.carta--chegando .carta__dica { visibility: hidden; }
+
+/* The letter itself */
+.carta__leitura {
+  position: relative;
+  width: min(92vw, 520px);
+  max-height: calc(100dvh - 100px);
+  overflow-y: auto;
+  padding: 34px clamp(22px, 6vw, 40px) 30px;
+  border-radius: 4px;
+  box-shadow: 0 30px 70px rgba(0, 0, 0, 0.5);
+  font-family: 'IM Fell English', serif;
+  font-size: 17px;
+  line-height: 1.55;
+  color: var(--carta-texto);
+  animation: carta-desdobrar 0.9s cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  transform-origin: 50% 0;
+}
+/* Starts folded (a third of its height, where the sheet stood above the envelope) and opens downwards */
+@keyframes carta-desdobrar {
+  0% { opacity: 0; transform: translateY(-14vh) scale(0.8, 0.3); }
+  25% { opacity: 1; }
+  60% { transform: translateY(-2vh) scale(0.97, 1.02); }
+  100% { opacity: 1; transform: none; }
+}
+.carta__leitura p { margin: 0 0 14px; }
+.carta__leitura strong { font-weight: 400; color: var(--carta-tinta); }
+.carta__brasao { text-align: center; margin-bottom: 20px; }
+.carta__brasao p {
+  margin: 8px 0 0;
+  font-family: 'IM Fell English SC', serif;
+  font-size: 15px;
+  letter-spacing: 2px;
+  color: var(--carta-tinta);
+}
+.carta__monograma {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 58px;
+  height: 58px;
+  border-radius: 50%;
+  border: 1px solid rgba(31, 75, 56, 0.5);
+  box-shadow: 0 0 0 4px var(--carta-papel), 0 0 0 5px rgba(31, 75, 56, 0.3);
+  font-size: 18px;
+  color: var(--carta-tinta);
+}
+.carta__saudacao { font-size: 21px; color: var(--carta-tinta); }
+.carta__locais {
+  margin: 18px 0;
+  padding: 14px 0 2px;
+  border-top: 1px dashed rgba(59, 49, 40, 0.35);
+  border-bottom: 1px dashed rgba(59, 49, 40, 0.35);
+}
+.carta__locais em {
+  display: block;
+  font-family: 'IM Fell English SC', serif;
+  font-style: normal;
+  letter-spacing: 1px;
+  color: var(--carta-tinta);
+}
+.carta__lista-titulo { margin-bottom: 6px !important; }
+.carta__lista { margin: 0 0 16px; padding: 0; list-style: none; }
+.carta__lista li { padding-left: 22px; position: relative; }
+.carta__lista li::before { content: '✦'; position: absolute; left: 2px; font-size: 12px; top: 3px; color: var(--carta-cera); }
+.carta__assinatura { text-align: right; }
+.carta__assinatura span {
+  display: block;
+  font-family: var(--nv-script);
+  font-size: 34px;
+  line-height: 1.3;
+  color: var(--carta-tinta);
+}
+.carta__acoes { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; margin-top: 18px; }
+
+@media (prefers-reduced-motion: reduce) {
+  .carta,
+  .carta__envelope,
+  .carta__leitura,
+  .carta--virada .carta__selo,
+  .carta--abrindo .carta__papel--saindo { animation: none !important; }
+  .carta__envelope,
+  .carta__aba,
+  .carta__selo { transition: none; }
+}

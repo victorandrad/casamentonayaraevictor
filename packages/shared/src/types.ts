@@ -16,16 +16,25 @@ export type Resposta = {
 // Public
 // A wedding venue as shown on the site (ceremony or reception).
 export type LocalEvento = { nome: string; horario: string; linhas: string[]; descricao: string; maps: string; embed: string };
+// A member of the invited family. `livre`: name not known yet: `rotulo` is its label ("Filho 1") and
+// the family types the name when confirming; `nome` is that name, or the label until then.
+// `vai`: null until the family answers.
+export type Integrante = { id: number; nome: string; livre: boolean; rotulo: string | null; vai: boolean | null };
 // `recepcao`: the reception venue, only for invites marked for the reception.
+// `limiteAcompanhantes`: members beyond the first (kept for older screens).
 export type ConvitePublico = {
   codigo: string;
   nome: string;
   limiteAcompanhantes: number;
+  integrantes: Integrante[];
   resposta: Resposta | null;
   recepcao: LocalEvento | null;
 };
-export type RespostaInput = { status: StatusResposta; acompanhantes: number; mensagem: string };
-export type Checkin = { codigo: string; nome: string; status: StatusPresenca; acompanhantes: number };
+// The family's answer, member by member (`nome` only for open names). The status and the number of
+// companions are derived: 'sim' when anyone goes.
+export type RespostaInput = { integrantes: Array<{ id: number; vai: boolean; nome?: string }>; mensagem: string };
+// `integrantes`: names of the members who confirmed.
+export type Checkin = { codigo: string; nome: string; status: StatusPresenca; acompanhantes: number; integrantes: string[] };
 export type Recado = { id: number; nome: string; mensagem: string; criadoEm: string };
 export type RecadoInput = { nome: string; mensagem: string };
 // Gift category created by the couple; `icone` is one of ICONES_CATEGORIA.
@@ -91,11 +100,15 @@ export type ConvidadoAdmin = {
   codigo: string;
   nome: string;
   limiteAcompanhantes: number;
+  integrantes: Integrante[];
   recepcao: boolean;
   criadoEm: string;
   resposta: Resposta | null;
 };
-export type ConvidadoInput = { nome: string; limiteAcompanhantes: number; recepcao: boolean };
+// Members in order; `id` keeps an existing member (and their answer), without it a new one is added,
+// and members left out are removed. For open members (`livre`), `nome` is the label ("Filho 1").
+export type IntegranteInput = { id?: number; nome: string; livre: boolean };
+export type ConvidadoInput = { nome: string; integrantes: IntegranteInput[]; recepcao: boolean };
 export type RecadoAdmin = Recado & { visivel: boolean };
 export type PresenteInput = Omit<Presente, 'id' | 'disponivel' | 'presenteados' | 'emPagamento' | 'foraDoSite'>;
 // `presentear`: whether guests can give gifts on the site (the buttons on the list and the checkout).

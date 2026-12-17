@@ -40,11 +40,25 @@ const uidParams = {
 
 const convidadoBody = {
   type: 'object',
-  required: ['nome', 'limiteAcompanhantes', 'recepcao'],
+  required: ['nome', 'integrantes', 'recepcao'],
   additionalProperties: false,
   properties: {
     nome: { type: 'string', minLength: 1, maxLength: 120 },
-    limiteAcompanhantes: { type: 'integer', minimum: 0, maximum: 10 },
+    integrantes: {
+      type: 'array',
+      minItems: 1,
+      maxItems: 11,
+      items: {
+        type: 'object',
+        required: ['nome', 'livre'],
+        additionalProperties: false,
+        properties: {
+          id: { type: 'integer', minimum: 1 },
+          nome: { type: 'string', minLength: 1, maxLength: 80 },
+          livre: { type: 'boolean' },
+        },
+      },
+    },
     recepcao: { type: 'boolean' },
   },
 } as const;
@@ -211,6 +225,7 @@ export async function adminRoutes(app: FastifyInstance) {
   app.post<{ Body: ConvidadoInput }>('/convidados', { schema: { body: convidadoBody } }, async (req, reply) => {
     const nome = req.body.nome.trim();
     if (!nome) return reply.code(400).send({ erro: 'Informe o nome do convidado.' });
+    if (req.body.integrantes.some((i) => !i.nome.trim())) return reply.code(400).send({ erro: 'Informe o nome de cada integrante.' });
     return reply.code(201).send(await repo.createConvidado({ ...req.body, nome }));
   });
 
@@ -220,6 +235,7 @@ export async function adminRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const nome = req.body.nome.trim();
       if (!nome) return reply.code(400).send({ erro: 'Informe o nome do convidado.' });
+      if (req.body.integrantes.some((i) => !i.nome.trim())) return reply.code(400).send({ erro: 'Informe o nome de cada integrante.' });
       return (await repo.updateConvidado(req.params.id, { ...req.body, nome })) ?? reply.code(404).send(notFound);
     },
   );

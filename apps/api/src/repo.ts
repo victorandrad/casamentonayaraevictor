@@ -10,6 +10,8 @@ import type {
   ConvidadoAdmin,
   ConvidadoInput,
   ConvitePublico,
+  Integrante,
+  IntegranteInput,
   Presente,
   PresenteInput,
   Recado,
@@ -19,6 +21,7 @@ import type {
   Resumo,
 } from '@nv/shared/types';
 import { TAXA_PADRAO, type Taxa } from '@nv/shared/taxas';
+import type { PoolClient } from 'pg';
 import { query, queryOne, transaction } from './db.ts';
 import { recepcao } from './recepcao.ts';
 
@@ -29,6 +32,7 @@ type ConvidadoRow = {
   limite_acompanhantes: number;
   recepcao: boolean;
   criado_em: Date;
+  integrantes: Integrante[];
   status: 'sim' | 'nao' | null;
   acompanhantes: number | null;
   mensagem: string | null;
@@ -37,6 +41,10 @@ type ConvidadoRow = {
 
 const CONVIDADO_SELECT = `
   SELECT c.id, c.codigo, c.nome, c.limite_acompanhantes, c.recepcao, c.criado_em,
+         (SELECT coalesce(json_agg(json_build_object('id', i.id, 'nome', CASE WHEN i.livre THEN coalesce(i.nome_familia, i.nome) ELSE i.nome END,
+                                                     'livre', i.livre, 'rotulo', CASE WHEN i.livre THEN i.nome END, 'vai', i.vai)
+                                   ORDER BY i.ordem, i.id), '[]')
+            FROM integrantes i WHERE i.convidado_id = c.id) AS integrantes,
          r.status, r.acompanhantes, r.mensagem, r.respondido_em
   FROM convidados c LEFT JOIN respostas r ON r.convidado_id = c.id`;
 
@@ -56,6 +64,7 @@ function toConvidadoAdmin(row: ConvidadoRow): ConvidadoAdmin {
     codigo: row.codigo,
     nome: row.nome,
     limiteAcompanhantes: row.limite_acompanhantes,
+    integrantes: row.integrantes,
     recepcao: row.recepcao,
     criadoEm: row.criado_em.toISOString(),
     resposta: toResposta(row),
@@ -74,20 +83,45 @@ export async function findConvite(codigo: string): Promise<(ConvitePublico & { i
     codigo: row.codigo,
     nome: row.nome,
     limiteAcompanhantes: row.limite_acompanhantes,
+    integrantes: row.integrantes,
     resposta: toResposta(row),
     recepcao: row.recepcao ? recepcao : null,
   };
 }
 
-export async function saveResposta(convidadoId: number, input: RespostaInput): Promise<void> {
-  await query(
-    `INSERT INTO respostas (convidado_id, status, acompanhantes, mensagem, respondido_em)
-     VALUES ($1, $2, $3, $4, now())
-     ON CONFLICT (convidado_id) DO UPDATE
-       SET status = EXCLUDED.status, acompanhantes = EXCLUDED.acompanhantes,
-           mensagem = EXCLUDED.mensagem, respondido_em = now()`,
-    [convidadoId, input.status, input.status === 'sim' ? input.acompanhantes : 0, input.mensagem],
+// The answer's status and number of companions come from the members: 'sim' when anyone goes.
+async function derivarResposta(client: PoolClient, convidadoId: number) {
+  await client.query(
+    `UPDATE respostas r
+        SET status = CASE WHEN n.vao > 0 THEN 'sim' ELSE 'nao' END,
+            acompanhantes = greatest(n.vao - 1, 0)
+       FROM (SELECT count(*) FILTER (WHERE vai) AS vao FROM integrantes WHERE convidado_id = $1) n
+      WHERE r.convidado_id = $1`,
+    [convidadoId],
   );
+}
+
+// Saves the family's answer member by member. Members not in the answer don't go; open members
+// ("Filho 1") keep the name the family typed.
+export async function saveResposta(convidadoId: number, input: RespostaInput): Promise<void> {
+  await transaction(async (client) => {
+    await client.query('UPDATE integrantes SET vai = false WHERE convidado_id = $1', [convidadoId]);
+    for (const integrante of input.integrantes) {
+      const nome = integrante.nome?.trim();
+      await client.query(
+        `UPDATE integrantes SET vai = $3, nome_familia = CASE WHEN livre AND $4 <> '' THEN $4 ELSE nome_familia END
+          WHERE id = $2 AND convidado_id = $1`,
+        [convidadoId, integrante.id, integrante.vai, nome ?? ''],
+      );
+    }
+    await client.query(
+      `INSERT INTO respostas (convidado_id, status, acompanhantes, mensagem, respondido_em)
+       VALUES ($1, 'nao', 0, $2, now())
+       ON CONFLICT (convidado_id) DO UPDATE SET mensagem = EXCLUDED.mensagem, respondido_em = now()`,
+      [convidadoId, input.mensagem],
+    );
+    await derivarResposta(client, convidadoId);
+  });
 }
 
 export async function findCheckin(codigo: string): Promise<Checkin | null> {
@@ -98,6 +132,7 @@ export async function findCheckin(codigo: string): Promise<Checkin | null> {
     nome: convite.nome,
     status: convite.resposta?.status ?? 'pendente',
     acompanhantes: convite.resposta?.acompanhantes ?? 0,
+    integrantes: convite.integrantes.filter((i) => i.vai).map((i) => i.nome),
   };
 }
 
@@ -119,30 +154,62 @@ function newCodigo() {
   return code;
 }
 
+// Writes the family's members in order: existing ones (by id) keep their answer, new ones are
+// added and those left out are removed. The invite's companion limit follows the member count.
+async function gravarIntegrantes(client: PoolClient, convidadoId: number, integrantes: IntegranteInput[]) {
+  const manter = integrantes.flatMap((i) => (i.id ? [i.id] : []));
+  await client.query('DELETE FROM integrantes WHERE convidado_id = $1 AND NOT (id = ANY($2::int[]))', [convidadoId, manter]);
+  for (const [ordem, integrante] of integrantes.entries()) {
+    const nome = integrante.nome.trim();
+    const atualizado = integrante.id
+      ? await client.query(
+          `UPDATE integrantes SET nome = $3, livre = $4, ordem = $5, nome_familia = CASE WHEN $4 THEN nome_familia END
+            WHERE id = $2 AND convidado_id = $1`,
+          [convidadoId, integrante.id, nome, integrante.livre, ordem],
+        )
+      : null;
+    if (!atualizado?.rowCount) {
+      await client.query('INSERT INTO integrantes (convidado_id, nome, livre, ordem) VALUES ($1, $2, $3, $4)', [
+        convidadoId,
+        nome,
+        integrante.livre,
+        ordem,
+      ]);
+    }
+  }
+  await client.query('UPDATE convidados SET limite_acompanhantes = $2 WHERE id = $1', [convidadoId, integrantes.length - 1]);
+  await derivarResposta(client, convidadoId);
+}
+
 export async function createConvidado(input: ConvidadoInput): Promise<ConvidadoAdmin> {
   for (let attempt = 0; attempt < 10; attempt++) {
-    const row = await queryOne<{ id: number }>(
-      `INSERT INTO convidados (codigo, nome, limite_acompanhantes, recepcao) VALUES ($1, $2, $3, $4)
-       ON CONFLICT (codigo) DO NOTHING RETURNING id`,
-      [newCodigo(), input.nome, input.limiteAcompanhantes, input.recepcao],
-    );
-    if (row) return (await getConvidado(row.id))!;
+    const id = await transaction(async (client) => {
+      const { rows } = await client.query<{ id: number }>(
+        `INSERT INTO convidados (codigo, nome, limite_acompanhantes, recepcao) VALUES ($1, $2, $3, $4)
+         ON CONFLICT (codigo) DO NOTHING RETURNING id`,
+        [newCodigo(), input.nome, input.integrantes.length - 1, input.recepcao],
+      );
+      if (!rows[0]) return null;
+      await gravarIntegrantes(client, rows[0].id, input.integrantes);
+      return rows[0].id;
+    });
+    if (id) return (await getConvidado(id))!;
   }
   throw new Error('Não foi possível gerar um código único');
 }
 
 export async function updateConvidado(id: number, input: ConvidadoInput): Promise<ConvidadoAdmin | null> {
-  const row = await queryOne<{ id: number }>(
-    'UPDATE convidados SET nome = $2, limite_acompanhantes = $3, recepcao = $4 WHERE id = $1 RETURNING id',
-    [id, input.nome, input.limiteAcompanhantes, input.recepcao],
-  );
-  if (!row) return null;
-  // Keep an existing answer within the new limit
-  await query('UPDATE respostas SET acompanhantes = LEAST(acompanhantes, $2) WHERE convidado_id = $1', [
-    id,
-    input.limiteAcompanhantes,
-  ]);
-  return getConvidado(id);
+  const existe = await transaction(async (client) => {
+    const { rowCount } = await client.query('UPDATE convidados SET nome = $2, recepcao = $3 WHERE id = $1', [
+      id,
+      input.nome,
+      input.recepcao,
+    ]);
+    if (!rowCount) return false;
+    await gravarIntegrantes(client, id, input.integrantes);
+    return true;
+  });
+  return existe ? getConvidado(id) : null;
 }
 
 export async function deleteConvidado(id: number): Promise<boolean> {
@@ -155,7 +222,7 @@ export async function resumo(): Promise<Resumo> {
       (SELECT count(*) FROM convidados) AS convidados,
       (SELECT count(*) FROM respostas) AS responderam,
       (SELECT count(*) FROM respostas WHERE status = 'sim') AS confirmados,
-      (SELECT coalesce(sum(1 + acompanhantes), 0) FROM respostas WHERE status = 'sim') AS "pessoasConfirmadas",
+      (SELECT count(*) FROM integrantes WHERE vai) AS "pessoasConfirmadas",
       (SELECT count(*) FROM respostas WHERE status = 'nao') AS recusaram,
       (SELECT count(*) FROM convidados c WHERE NOT EXISTS (SELECT 1 FROM respostas r WHERE r.convidado_id = c.id)) AS pendentes,
       (SELECT count(*) FROM recados) AS recados,

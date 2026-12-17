@@ -11,7 +11,8 @@ function describe(result: Result) {
   const status = result.presenca?.status;
   if (!result.presenca) return { bg: '#7a5a55', icon: '❓', label: 'Código fora da lista' };
   if (status === 'sim') {
-    const extra = result.presenca.acompanhantes ? ` · +${result.presenca.acompanhantes}` : '';
+    const n = result.presenca.integrantes.length;
+    const extra = n ? ` · ${n} pessoa${n > 1 ? 's' : ''}` : '';
     return { bg: '#6f8a5a', icon: '✓', label: `Presença confirmada${extra}` };
   }
   if (status === 'nao') return { bg: '#a15b52', icon: '✕', label: 'Marcado como ausente' };
@@ -68,6 +69,9 @@ export function Scanner({ onClose }: { onClose: () => void }) {
           <div className="portaria__result-icon">{view.icon}</div>
           <p className="portaria__result-name">{result.presenca?.nome ?? 'Convite não encontrado'}</p>
           <p className="portaria__result-label">{view.label}</p>
+          {result.presenca?.status === 'sim' && result.presenca.integrantes.length > 1 && (
+            <p className="portaria__result-code">{result.presenca.integrantes.join(' · ')}</p>
+          )}
           <p className="portaria__result-code">{result.code}</p>
         </div>
       )}

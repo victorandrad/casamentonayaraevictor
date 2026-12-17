@@ -1,7 +1,7 @@
 import { useMemo, useState, type FormEvent } from 'react';
 import { EstadoVazio } from '@nv/shared';
 import { errorMessage } from '@nv/shared/api';
-import type { ConvidadoAdmin, ConvidadoInput } from '@nv/shared/types';
+import type { ConvidadoAdmin, IntegranteInput } from '@nv/shared/types';
 import { adminApi, copyText, formatDate, inviteLink, whatsappLink } from '../adminApi';
 import { useLoad } from '../useLoad';
 import { Paginacao, usePaginacao } from '../Paginacao';
@@ -11,7 +11,7 @@ import { ConfirmarModal, Modal } from '../Modal';
 import { ListaSkeleton } from '../Esqueletos';
 
 const carregar = () => adminApi<ConvidadoAdmin[]>('/admin/convidados');
-const LIMITES = [0, 1, 2, 3, 4, 5, 6];
+const MAX_INTEGRANTES = 11;
 
 type Filtro = 'todos' | 'sim' | 'nao' | 'pendente';
 const filtros: Array<[Filtro, string]> = [
@@ -27,16 +27,18 @@ const byNome = (a: ConvidadoAdmin, b: ConvidadoAdmin) => a.nome.localeCompare(b.
 
 function exportarCsv(convidados: ConvidadoAdmin[]) {
   const linhas = [
-    ['Nome', 'Código', 'Link', 'Limite de acompanhantes', 'Recepção', 'Resposta', 'Acompanhantes', 'Total de pessoas', 'Recado', 'Respondido em'],
+    ['Família', 'Código', 'Link', 'Integrantes', 'Pessoas no convite', 'Recepção', 'Resposta', 'Vão', 'Não vão', 'Pessoas confirmadas', 'Recado', 'Respondido em'],
     ...convidados.map((c) => [
       c.nome,
       c.codigo,
       inviteLink(c.codigo),
-      String(c.limiteAcompanhantes),
+      c.integrantes.map((i) => i.nome).join(', '),
+      String(c.integrantes.length),
       c.recepcao ? 'Sim' : 'Não',
       statusLabel[statusDe(c)],
-      String(c.resposta?.acompanhantes ?? ''),
-      c.resposta?.status === 'sim' ? String(1 + c.resposta.acompanhantes) : '',
+      c.integrantes.filter((i) => i.vai).map((i) => i.nome).join(', '),
+      c.integrantes.filter((i) => i.vai === false).map((i) => i.nome).join(', '),
+      c.resposta ? String(c.integrantes.filter((i) => i.vai).length) : '',
       c.resposta?.mensagem ?? '',
       c.resposta ? formatDate(c.resposta.respondidoEm) : '',
     ]),
@@ -48,15 +50,62 @@ function exportarCsv(convidados: ConvidadoAdmin[]) {
   URL.revokeObjectURL(url);
 }
 
-function LimiteSelect({ value, onChange, id }: { value: number; onChange: (n: number) => void; id?: string }) {
+// One row per family member. Open members ("Filho 1") keep a label here and the family types the
+// name when confirming. `chave` only identifies the row while editing.
+type Linha = IntegranteInput & { chave: number; digitadoPelaFamilia?: string };
+let proximaChave = 1;
+const novaLinha = (dados: Partial<IntegranteInput> = {}): Linha => ({ chave: proximaChave++, nome: '', livre: false, ...dados });
+
+function linhasDe(c: ConvidadoAdmin | null): Linha[] {
+  if (!c) return [novaLinha()];
+  return c.integrantes.map((i) =>
+    novaLinha({
+      id: i.id,
+      nome: i.livre ? (i.rotulo ?? i.nome) : i.nome,
+      livre: i.livre,
+      ...(i.livre && i.nome !== i.rotulo ? { digitadoPelaFamilia: i.nome } : {}),
+    }),
+  );
+}
+
+function Integrantes({ linhas, onChange }: { linhas: Linha[]; onChange: (linhas: Linha[]) => void }) {
+  const mudar = (chave: number, dados: Partial<Linha>) => onChange(linhas.map((l) => (l.chave === chave ? { ...l, ...dados } : l)));
   return (
-    <select id={id} className="nv-input painel-select" value={value} onChange={(e) => onChange(Number(e.target.value))}>
-      {LIMITES.map((n) => (
-        <option key={n} value={n}>
-          {n === 0 ? 'Sem acompanhantes' : `Até ${n} acompanhante${n > 1 ? 's' : ''}`}
-        </option>
-      ))}
-    </select>
+    <div className="painel-integrantes">
+      <ol>
+        {linhas.map((l, n) => (
+          <li key={l.chave}>
+            <input
+              className="nv-input"
+              aria-label={`Integrante ${n + 1}`}
+              placeholder={l.livre ? 'Rótulo, ex.: Filho 1' : 'Nome'}
+              value={l.nome}
+              maxLength={80}
+              onChange={(e) => mudar(l.chave, { nome: e.target.value })}
+            />
+            <label className="painel-integrantes__livre" title="O nome ainda não é conhecido: a família escreve ao confirmar.">
+              <input type="checkbox" checked={l.livre} onChange={(e) => mudar(l.chave, { livre: e.target.checked })} />
+              família preenche
+            </label>
+            <button
+              type="button"
+              className="painel-link painel-link--danger"
+              onClick={() => onChange(linhas.filter((x) => x.chave !== l.chave))}
+              disabled={linhas.length === 1}
+              aria-label={`Remover ${l.nome || `integrante ${n + 1}`}`}
+            >
+              Remover
+            </button>
+            {l.livre && l.digitadoPelaFamilia && <small>A família escreveu: {l.digitadoPelaFamilia}</small>}
+          </li>
+        ))}
+      </ol>
+      {linhas.length < MAX_INTEGRANTES && (
+        <button type="button" className="nv-btn-ghost painel-integrantes__mais" onClick={() => onChange([...linhas, novaLinha()])}>
+          + Adicionar pessoa
+        </button>
+      )}
+    </div>
   );
 }
 
@@ -70,23 +119,25 @@ function ConvidadoModal({
   onSalvo: (c: ConvidadoAdmin) => void;
   onFechar: () => void;
 }) {
-  const [dados, setDados] = useState<ConvidadoInput>({
-    nome: convidado?.nome ?? '',
-    limiteAcompanhantes: convidado?.limiteAcompanhantes ?? 0,
-    recepcao: convidado?.recepcao ?? false,
-  });
+  const [dados, setDados] = useState({ nome: convidado?.nome ?? '', recepcao: convidado?.recepcao ?? false });
+  const [linhas, setLinhas] = useState<Linha[]>(() => linhasDe(convidado));
   const [salvando, setSalvando] = useState(false);
   const [erro, setErro] = useState('');
 
   const salvar = async (e: FormEvent) => {
     e.preventDefault();
     if (!dados.nome.trim()) return setErro('Informe o nome que vai no convite.');
+    if (linhas.some((l) => !l.nome.trim())) return setErro('Escreva o nome (ou o rótulo, como “Filho 1”) de cada pessoa, ou remova a linha vazia.');
     setSalvando(true);
     setErro('');
     try {
       const salvo = await adminApi<ConvidadoAdmin>(convidado ? `/admin/convidados/${convidado.id}` : '/admin/convidados', {
         method: convidado ? 'PUT' : 'POST',
-        body: { ...dados, nome: dados.nome.trim() },
+        body: {
+          ...dados,
+          nome: dados.nome.trim(),
+          integrantes: linhas.map(({ id, nome, livre }) => ({ ...(id ? { id } : {}), nome: nome.trim(), livre })),
+        },
       });
       onSalvo(salvo);
       onFechar();
@@ -125,15 +176,11 @@ function ConvidadoModal({
         maxLength={120}
         onChange={(e) => setDados({ ...dados, nome: e.target.value })}
       />
-      <label className="nv-label" htmlFor="convite-limite">
-        Acompanhantes permitidos
-      </label>
-      <LimiteSelect id="convite-limite" value={dados.limiteAcompanhantes} onChange={(n) => setDados({ ...dados, limiteAcompanhantes: n })} />
-      {convidado?.resposta && dados.limiteAcompanhantes < convidado.resposta.acompanhantes && (
-        <p className="painel-hint">
-          Este convidado confirmou {convidado.resposta.acompanhantes} acompanhante(s); ao salvar, a resposta será ajustada para o novo limite.
-        </p>
-      )}
+      <span className="nv-label">Quem está no convite</span>
+      <p className="painel-hint painel-hint--topo">
+        Cada pessoa confirma presença separadamente. Marque “família preenche” para quem ainda não tem nome (ex.: Filho 1).
+      </p>
+      <Integrantes linhas={linhas} onChange={setLinhas} />
       <label className="painel-checkbox">
         <input type="checkbox" checked={dados.recepcao} onChange={(e) => setDados({ ...dados, recepcao: e.target.checked })} />
         <span>
@@ -166,7 +213,10 @@ export function Convidados() {
     return (convidados ?? []).filter(
       (c) =>
         (filtro === 'todos' || statusDe(c) === filtro) &&
-        (!termo || c.nome.toLowerCase().includes(termo) || c.codigo.toLowerCase().includes(termo)),
+        (!termo ||
+          c.nome.toLowerCase().includes(termo) ||
+          c.codigo.toLowerCase().includes(termo) ||
+          c.integrantes.some((i) => i.nome.toLowerCase().includes(termo))),
     );
   }, [convidados, busca, filtro]);
 
@@ -224,7 +274,7 @@ export function Convidados() {
         <input
           className="nv-input painel-search"
           type="search"
-          placeholder="Buscar por nome ou código"
+          placeholder="Buscar por família, pessoa ou código"
           value={busca}
           onChange={(e) => setBusca(e.target.value)}
         />
@@ -290,15 +340,30 @@ export function Convidados() {
                 </div>
                 <div className="painel-item__meta">
                   <code>{c.codigo}</code>
-                  <span>{c.limiteAcompanhantes === 0 ? 'sem acompanhantes' : `até ${c.limiteAcompanhantes} acompanhante(s)`}</span>
+                  <span>
+                    {c.integrantes.length} pessoa{c.integrantes.length > 1 ? 's' : ''}
+                  </span>
                   <span>{c.recepcao ? 'cerimônia e recepção' : 'só cerimônia'}</span>
-                  {c.resposta?.status === 'sim' && (
+                  {c.resposta && (
                     <span className="painel-item__people">
-                      {1 + c.resposta.acompanhantes} pessoa{c.resposta.acompanhantes ? 's' : ''}
+                      {c.integrantes.filter((i) => i.vai).length} de {c.integrantes.length} vão
                     </span>
                   )}
                   {c.resposta && <span>respondeu em {formatDate(c.resposta.respondidoEm)}</span>}
                 </div>
+                <p className="painel-item__integrantes">
+                  {c.integrantes.map((i) => (
+                    <span
+                      key={i.id}
+                      className={i.vai ? 'is-vai' : i.vai === false ? 'is-nao' : undefined}
+                      title={i.vai ? 'Vai' : i.vai === false ? 'Não vai' : 'Sem resposta'}
+                    >
+                      {i.vai ? '✓ ' : i.vai === false ? '✕ ' : ''}
+                      {i.nome}
+                      {i.livre && i.nome === i.rotulo && <em> (a família preenche)</em>}
+                    </span>
+                  ))}
+                </p>
                 {c.resposta?.mensagem && <p className="painel-item__msg">“{c.resposta.mensagem}”</p>}
               </div>
               <div className="painel-item__actions">

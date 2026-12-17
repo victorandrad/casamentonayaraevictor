@@ -19,16 +19,31 @@ export async function publicRoutes(app: FastifyInstance) {
     return publico;
   });
 
-  app.put<{ Params: { codigo: string }; Body: RespostaInput }>(
+  app.put<{ Params: { codigo: string }; Body: Partial<RespostaInput> & Pick<RespostaInput, 'mensagem'> & { status?: 'sim' | 'nao'; acompanhantes?: number } }>(
     '/convites/:codigo/resposta',
     {
       schema: {
         params: codigoParams,
         body: {
           type: 'object',
-          required: ['status', 'acompanhantes', 'mensagem'],
+          required: ['mensagem'],
           additionalProperties: false,
           properties: {
+            integrantes: {
+              type: 'array',
+              maxItems: 11,
+              items: {
+                type: 'object',
+                required: ['id', 'vai'],
+                additionalProperties: false,
+                properties: {
+                  id: { type: 'integer', minimum: 1 },
+                  vai: { type: 'boolean' },
+                  nome: { type: 'string', maxLength: 80 },
+                },
+              },
+            },
+            // the answer as the site sent it before members (status + number of companions)
             status: { enum: ['sim', 'nao'] },
             acompanhantes: { type: 'integer', minimum: 0, maximum: 10 },
             mensagem: { type: 'string', maxLength: 600 },
@@ -39,10 +54,16 @@ export async function publicRoutes(app: FastifyInstance) {
     async (req, reply) => {
       const convite = await repo.findConvite(req.params.codigo);
       if (!convite) return reply.code(404).send({ erro: 'Código não encontrado. Confira com os noivos.' });
-      if (req.body.acompanhantes > convite.limiteAcompanhantes) {
-        return reply.code(400).send({ erro: `Este convite permite até ${convite.limiteAcompanhantes} acompanhante(s).` });
+      const { mensagem } = req.body;
+      let integrantes = req.body.integrantes;
+      if (!integrantes) {
+        if (!req.body.status) return reply.code(400).send({ erro: 'Diga quem da família vai.' });
+        const vao = req.body.status === 'sim' ? 1 + (req.body.acompanhantes ?? 0) : 0;
+        integrantes = convite.integrantes.map((i, n) => ({ id: i.id, vai: n < vao }));
       }
-      await repo.saveResposta(convite.id, { ...req.body, mensagem: req.body.mensagem.trim() });
+      const ids = new Set(convite.integrantes.map((i) => i.id));
+      if (integrantes.some((i) => !ids.has(i.id))) return reply.code(400).send({ erro: 'Integrante fora deste convite.' });
+      await repo.saveResposta(convite.id, { integrantes, mensagem: mensagem.trim() });
       const { id: _id, ...publico } = (await repo.findConvite(convite.codigo))!;
       return publico;
     },

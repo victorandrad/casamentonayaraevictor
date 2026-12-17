@@ -65,8 +65,11 @@ export default function Portaria() {
             <div className="portaria__icon">{checkinView[lookup.checkin.status].icon}</div>
             <h3 className="portaria__title">{checkinView[lookup.checkin.status].title}</h3>
             <p className="portaria__name">{lookup.checkin.nome}</p>
-            {lookup.checkin.status === 'sim' && lookup.checkin.acompanhantes > 0 && (
-              <p className="portaria__text">+{lookup.checkin.acompanhantes} acompanhante(s)</p>
+            {lookup.checkin.status === 'sim' && lookup.checkin.integrantes.length > 0 && (
+              <p className="portaria__text">
+                {lookup.checkin.integrantes.length} pessoa{lookup.checkin.integrantes.length > 1 ? 's' : ''}:{' '}
+                {lookup.checkin.integrantes.join(', ')}
+              </p>
             )}
           </>
         )}

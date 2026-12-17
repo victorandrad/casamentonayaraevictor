@@ -101,7 +101,11 @@ async function seedContent() {
   if (await isEmpty('convidados')) {
     // Every other sample invite also goes to the reception
     for (const [i, [nome, limite]] of convidados.entries()) {
-      await repo.createConvidado({ nome, limiteAcompanhantes: limite, recepcao: i % 2 === 0 });
+      // The title goes on the envelope; the people are its names, plus open companions.
+      const pessoas = nome.split(/\s+(?:e|&)\s+/).map((p) => ({ nome: p, livre: false }));
+      const extras = Math.max(0, limite + 1 - pessoas.length);
+      const integrantes = [...pessoas, ...Array.from({ length: extras }, (_, n) => ({ nome: `Acompanhante ${n + 1}`, livre: true }))];
+      await repo.createConvidado({ nome, integrantes, recepcao: i % 2 === 0 });
     }
     console.log('Convidados de exemplo criados.');
   }
