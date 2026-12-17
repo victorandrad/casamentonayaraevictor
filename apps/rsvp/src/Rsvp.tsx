@@ -1,5 +1,5 @@
-import { useEffect, useState, type FormEvent } from 'react';
-import { casamento, Icon, lembrarConvite, SectionHeader } from '@nv/shared';
+import { useEffect, useRef, useState, type FormEvent } from 'react';
+import { aoMudarConvite, aoPedirLeituraDoQr, casamento, Icon, lembrarConvite, SectionHeader } from '@nv/shared';
 import { ApiError, errorMessage } from '@nv/shared/api';
 import type { ConvitePublico, StatusResposta } from '@nv/shared/types';
 import { buscarConvite, hashParam, responderConvite } from './storage';
@@ -40,13 +40,32 @@ export default function Rsvp() {
   const [carregando, setCarregando] = useState(false);
   const [lendoQr, setLendoQr] = useState(false);
 
-  const abrirConvite = (c: ConvitePublico) => {
+  const aberto = useRef<ConvitePublico | null>(null);
+  const mostrarConvite = (c: ConvitePublico | null) => {
+    aberto.current = c;
     setConvite(c);
-    lembrarConvite(c);
-    setForm(c.resposta ? { status: c.resposta.status, acompanhantes: c.resposta.acompanhantes, mensagem: c.resposta.mensagem } : { status: 'sim', acompanhantes: 0, mensagem: '' });
-    setEditando(!c.resposta);
+    setForm(c?.resposta ? { status: c.resposta.status, acompanhantes: c.resposta.acompanhantes, mensagem: c.resposta.mensagem } : { status: 'sim', acompanhantes: 0, mensagem: '' });
+    setEditando(!c?.resposta);
     setErro('');
+    if (!c) setCodigo('');
   };
+  const abrirConvite = (c: ConvitePublico) => {
+    mostrarConvite(c);
+    lembrarConvite(c);
+  };
+
+  // The invite may also be opened (or forgotten) in "O grande dia", and that section asks
+  // this one to open the QR reader.
+  useEffect(() => {
+    const pararConvite = aoMudarConvite((c) => {
+      if (c?.codigo !== aberto.current?.codigo) mostrarConvite(c);
+    });
+    const pararQr = aoPedirLeituraDoQr(() => setLendoQr(true));
+    return () => {
+      pararConvite();
+      pararQr();
+    };
+  }, []);
 
   const carregar = async (code: string) => {
     setCarregando(true);

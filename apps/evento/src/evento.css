@@ -48,6 +48,107 @@
   margin: 0 0 18px;
 }
 
+/* The guest's own day: whose invite it is, the steps, and the route between venues */
+.evento-card { position: relative; }
+.evento-card__passo {
+  position: absolute;
+  top: 22px;
+  left: 50%;
+  transform: translateX(-50%);
+  font-size: 11px;
+  letter-spacing: 3px;
+  color: var(--nv-rose);
+}
+.evento-card__passo::before { content: 'Parte '; }
+@media (min-width: 720px) {
+  .evento-grid--roteiro { position: relative; }
+  .evento-grid--roteiro::after {
+    content: '→';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    width: 30px;
+    height: 30px;
+    margin: -15px 0 0 -15px;
+    border-radius: 50%;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 14px;
+    color: var(--nv-rose);
+    background: var(--nv-cream);
+    border: 1px solid var(--nv-blush-line);
+  }
+}
+.evento-convite {
+  max-width: 560px;
+  margin: -8px auto 34px;
+  text-align: center;
+}
+.evento-convite__nome { margin: 0 0 12px; font-size: 15px; color: var(--nv-text); }
+.evento-convite__nome strong { font-weight: 500; color: var(--nv-rose-dark); }
+.evento-convite__etapas { display: flex; gap: 10px; justify-content: center; flex-wrap: wrap; margin: 0 0 10px; }
+.evento-convite__etapas span {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  font-size: 12px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--nv-rose-dark);
+  background: var(--nv-blush-soft);
+  border: 1px solid var(--nv-blush-line);
+}
+.evento-convite__trocar {
+  background: none;
+  border: 0;
+  padding: 4px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--nv-text);
+  opacity: 0.75;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.evento-rota {
+  max-width: 520px;
+  margin: 28px auto 0;
+  text-align: center;
+  font-size: 15px;
+  line-height: 1.7;
+  color: var(--nv-text);
+}
+.evento-rota a { color: var(--nv-rose-dark); text-underline-offset: 3px; }
+.evento-roteiro {
+  max-width: 560px;
+  margin: 40px auto 0;
+  text-align: center;
+}
+.evento-roteiro__icon {
+  width: 52px;
+  height: 52px;
+  margin: 0 auto 12px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 50%;
+  color: var(--nv-rose);
+  background: var(--nv-blush-soft);
+}
+.evento-roteiro__title { font-family: var(--nv-serif); font-size: 24px; font-weight: 400; margin: 0 0 8px; }
+.evento-roteiro__text { font-size: 15px; line-height: 1.7; color: var(--nv-text); margin: 0 auto 20px; max-width: 440px; }
+.evento-roteiro__campo { display: flex; gap: 10px; }
+.evento-roteiro__campo .nv-input { flex: 1; min-width: 0; text-transform: uppercase; font-size: 16px; }
+.evento-roteiro__campo .nv-input::placeholder { text-transform: none; }
+.evento-roteiro__erro { margin: 10px 0 0; font-size: 14px; color: #a14c44; }
+.evento-roteiro__qr { margin-top: 14px; display: inline-flex; align-items: center; gap: 8px; }
+@media (max-width: 520px) {
+  .evento-roteiro__campo { flex-direction: column; }
+}
+
 /* Traje */
 .traje { text-align: center; }
 .traje .nv-section-header { margin-bottom: 26px; }
@@ -98,3 +199,18 @@
 .local-title { font-family: var(--nv-serif); font-size: 24px; font-weight: 400; margin: 0 0 8px; }
 .local-text { font-size: 16px; line-height: 1.7; color: var(--nv-text); margin: 0 0 20px; }
 .local-links { display: flex; gap: 12px; flex-wrap: wrap; }
+.local-abas { display: flex; gap: 6px; margin-bottom: 12px; }
+.local-abas__btn {
+  flex: 1;
+  padding: 9px 12px;
+  border-radius: 999px;
+  border: 1px solid var(--nv-blush-line);
+  background: transparent;
+  font: inherit;
+  font-size: 12px;
+  letter-spacing: 1.5px;
+  text-transform: uppercase;
+  color: var(--nv-rose-dark);
+  cursor: pointer;
+}
+.local-abas__btn.is-active { background: var(--nv-blush-soft); border-color: var(--nv-rose); }

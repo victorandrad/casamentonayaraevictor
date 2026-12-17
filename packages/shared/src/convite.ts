@@ -8,6 +8,7 @@ import type { ConvitePublico } from './types';
 // own copy of this module.
 const CHAVE = 'nv_convite';
 const ABRIU = 'nv:convite';
+const LER_QR = 'nv:ler-convite';
 
 export function lembrarConvite(convite: ConvitePublico) {
   try {
@@ -16,6 +17,38 @@ export function lembrarConvite(convite: ConvitePublico) {
     // storage blocked: the invite still counts for this visit
   }
   window.dispatchEvent(new CustomEvent<ConvitePublico>(ABRIU, { detail: convite }));
+}
+
+// Looks an invite up by its code (typed or read from the QR) and shares it with the whole site.
+export async function abrirConvitePorCodigo(codigo: string): Promise<ConvitePublico> {
+  const convite = await api<ConvitePublico>(`/public/convites/${encodeURIComponent(codigo.trim().toUpperCase())}`);
+  lembrarConvite(convite);
+  return convite;
+}
+
+// "Not my invite": forgets it on this device, so the site shows only what is public again.
+export function esquecerConvite() {
+  try {
+    localStorage.removeItem(CHAVE);
+  } catch {
+    // storage blocked: nothing was kept
+  }
+  if (/convite=/.test(location.hash)) history.replaceState(null, '', `${location.pathname}${location.search}`);
+  window.dispatchEvent(new CustomEvent<ConvitePublico | null>(ABRIU, { detail: null }));
+}
+
+// Any section can open or forget the invite; the others follow along.
+export function aoMudarConvite(fn: (convite: ConvitePublico | null) => void): () => void {
+  const ouvir = (e: Event) => fn((e as CustomEvent<ConvitePublico | null>).detail);
+  window.addEventListener(ABRIU, ouvir);
+  return () => window.removeEventListener(ABRIU, ouvir);
+}
+
+// The QR reader lives in the RSVP microfrontend: other sections ask it to open.
+export const pedirLeituraDoQr = () => window.dispatchEvent(new Event(LER_QR));
+export function aoPedirLeituraDoQr(fn: () => void): () => void {
+  window.addEventListener(LER_QR, fn);
+  return () => window.removeEventListener(LER_QR, fn);
 }
 
 function codigoLembrado(): string | null {
@@ -31,8 +64,7 @@ function codigoLembrado(): string | null {
 export function useConvite(): ConvitePublico | null {
   const [convite, setConvite] = useState<ConvitePublico | null>(null);
   useEffect(() => {
-    const aoAbrir = (e: Event) => setConvite((e as CustomEvent<ConvitePublico>).detail);
-    window.addEventListener(ABRIU, aoAbrir);
+    const parar = aoMudarConvite(setConvite);
     const codigo = codigoLembrado();
     const controle = new AbortController();
     if (codigo) {
@@ -43,7 +75,7 @@ export function useConvite(): ConvitePublico | null {
         });
     }
     return () => {
-      window.removeEventListener(ABRIU, aoAbrir);
+      parar();
       controle.abort();
     };
   }, []);
