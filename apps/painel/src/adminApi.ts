@@ -17,20 +17,19 @@ export async function adminApi<T>(...args: Parameters<typeof api>): Promise<T> {
 export const inviteLink = (codigo: string) => `${location.origin}/#convite=${codigo}`;
 
 // The invite as a WhatsApp message, greeting the family's people by name, in WhatsApp's own formatting
-// (*bold*, _italic_). With the family's number it opens that conversation directly; without it,
+// (*bold*, _italic_), without emojis: they arrive broken in some WhatsApp versions. With the family's number it opens that conversation directly; without it,
 // WhatsApp asks who to send it to. It never mentions the reception: the invite link shows it only to
 // those invited.
 export function whatsappLink(c: Pick<ConvidadoAdmin, 'nome' | 'codigo' | 'integrantes' | 'telefone'>) {
   const voces = c.integrantes.length > 1;
   const { cerimonia } = locais;
   const texto = [
-    `Olá, ${nomesDoConvite(c)}! 💛`,
+    `Olá, ${nomesDoConvite(c)}!`,
     '',
     `Com muita alegria, ${voces ? 'convidamos vocês' : 'convidamos você'} para o nosso casamento!`,
     '',
-    `📅 *${casamento.diaSemana}, ${casamento.dataExtenso}*`,
-    `⛪ ${cerimonia.nome} · ${cerimonia.horario}`,
-    `📍 ${cerimonia.linhas.slice(1).join(' · ')}`,
+    `*Quando:* ${casamento.diaSemana}, ${casamento.dataExtenso}, às ${cerimonia.horario}`,
+    `*Onde:* ${cerimonia.nome}, ${cerimonia.linhas.slice(1).join(', ').replace(' · São Paulo', ' - SP').replace(/ · /g, ', ')}`,
     '',
     `${voces ? 'O convite de vocês' : 'O seu convite'} está esperando aqui, com todos os detalhes:`,
     inviteLink(c.codigo),
@@ -42,7 +41,9 @@ export function whatsappLink(c: Pick<ConvidadoAdmin, 'nome' | 'codigo' | 'integr
     `Com carinho,`,
     `_${casamento.noiva} & ${casamento.noivo}_`,
   ].join('\n');
-  return `https://wa.me/${c.telefone ?? ''}?text=${encodeURIComponent(texto)}`;
+  // api.whatsapp.com instead of wa.me: wa.me's redirect mangles some characters on the way.
+  const telefone = c.telefone ? `phone=${c.telefone}&` : '';
+  return `https://api.whatsapp.com/send?${telefone}text=${encodeURIComponent(texto)}`;
 }
 
 // "5511987654321" → "(11) 98765-4321"; other countries keep the + and the digits.

@@ -1,5 +1,15 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { aoMudarConvite, aoPedirLeituraDoQr, casamento, Icon, lembrarConvite, nomesDoConvite, pedirCarta, SectionHeader } from '@nv/shared';
+import {
+  aoMudarConvite,
+  casamento,
+  codigoLembrado,
+  esquecerConvite,
+  Icon,
+  lembrarConvite,
+  nomesDoConvite,
+  pedirCarta,
+  SectionHeader,
+} from '@nv/shared';
 import { ApiError, errorMessage } from '@nv/shared/api';
 import type { ConvitePublico } from '@nv/shared/types';
 import { buscarConvite, hashParam, responderConvite } from './storage';
@@ -52,6 +62,9 @@ export default function Rsvp() {
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [lendoQr, setLendoQr] = useState(false);
+  // The invite from the link or from an earlier visit is on its way: don't ask for the code meanwhile.
+  const [abrindo, setAbrindo] = useState(() => codigoLembrado() !== null);
+  const cartao = useRef<HTMLDivElement>(null);
 
   const aberto = useRef<ConvitePublico | null>(null);
   const mostrarConvite = (c: ConvitePublico | null) => {
@@ -67,18 +80,14 @@ export default function Rsvp() {
     lembrarConvite(c);
   };
 
-  // The invite may also be opened (or forgotten) in "O grande dia", and that section asks
-  // this one to open the QR reader.
-  useEffect(() => {
-    const pararConvite = aoMudarConvite((c) => {
-      if (c?.codigo !== aberto.current?.codigo) mostrarConvite(c);
-    });
-    const pararQr = aoPedirLeituraDoQr(() => setLendoQr(true));
-    return () => {
-      pararConvite();
-      pararQr();
-    };
-  }, []);
+  // Follows the invite if another section changes it.
+  useEffect(
+    () =>
+      aoMudarConvite((c) => {
+        if (c?.codigo !== aberto.current?.codigo) mostrarConvite(c);
+      }),
+    [],
+  );
 
   // `carta`: the guest opened it just now (code or QR), so the invite letter shows again.
   const carregar = async (code: string, carta = false) => {
@@ -96,11 +105,26 @@ export default function Rsvp() {
 
   // Personal invite links look like https://site/#convite=NV-A1B2. The browser
   // can't jump there on its own (it isn't an element id), so bring the RSVP
-  // section into view once the invite is loaded.
+  // section into view once the invite is loaded. Guests who opened their invite
+  // on an earlier visit find it here already, without being taken anywhere.
   useEffect(() => {
-    const code = hashParam('convite');
-    if (!code) return;
-    carregar(code).then(levarAteRsvp);
+    const doLink = hashParam('convite');
+    if (doLink) {
+      carregar(doLink)
+        .then(levarAteRsvp)
+        .finally(() => setAbrindo(false));
+      return;
+    }
+    const lembrado = codigoLembrado();
+    if (!lembrado) return;
+    buscarConvite(lembrado)
+      .then((c) => {
+        if (!aberto.current) mostrarConvite(c);
+      })
+      .catch(() => {
+        // deleted invite or offline: ask for the code
+      })
+      .finally(() => setAbrindo(false));
   }, []);
 
   const buscar = (e: FormEvent) => {
@@ -126,6 +150,8 @@ export default function Rsvp() {
         ...(i.livre && form.pessoas[i.id].nome.trim() ? { nome: form.pessoas[i.id].nome.trim() } : {}),
       }));
       abrirConvite(await responderConvite(convite.codigo, { integrantes, mensagem: form.mensagem }));
+      // The answer is shorter than the form: without this the guest is left looking at the middle of it.
+      requestAnimationFrame(() => cartao.current?.scrollIntoView({ behavior: 'smooth', block: 'start' }));
     } catch (error) {
       setErro(errorMessage(error));
     } finally {
@@ -154,13 +180,26 @@ export default function Rsvp() {
           </p>
         </SectionHeader>
 
-        {convite && <p className="nv-italic rsvp-greeting">Olá, {nomesDoConvite(convite)}!</p>}
+        {convite && (
+          <div className="rsvp-ola">
+            <p className="nv-italic rsvp-greeting">Olá, {nomesDoConvite(convite)}!</p>
+            <button type="button" className="rsvp-trocar" onClick={esquecerConvite}>
+              Não é o seu convite?
+            </button>
+          </div>
+        )}
 
-        {!convite && (
+        {!convite && abrindo && (
+          <div className="nv-card rsvp-abrindo" role="status">
+            Abrindo o seu convite…
+          </div>
+        )}
+
+        {!convite && !abrindo && (
           <form className="nv-card rsvp-card" onSubmit={buscar}>
             <p className="rsvp-help">
-              Cada convite tem um código único. Escaneie o QR Code impresso no seu convite ou digite o código para
-              confirmar sua presença.
+              Abra o seu convite para ver todos os detalhes e confirmar a presença. Leia o QR Code impresso nele ou
+              digite o código.
             </p>
             <button type="button" className="nv-btn-outline rsvp-qr-btn" onClick={() => setLendoQr(true)}>
               <Icon name="camera" size={18} /> Ler QR Code do convite
@@ -184,7 +223,7 @@ export default function Rsvp() {
             />
             {erro && <p className="rsvp-error" role="alert">{erro}</p>}
             <button type="submit" className="nv-btn nv-btn--block" disabled={carregando}>
-              {carregando ? 'Buscando…' : 'Buscar meu convite'}
+              {carregando ? 'Abrindo…' : 'Abrir meu convite'}
             </button>
           </form>
         )}
@@ -203,7 +242,7 @@ export default function Rsvp() {
         )}
 
         {convite && respondeu && (
-          <div className="nv-card rsvp-done nv-fade-up">
+          <div ref={cartao} className="nv-card rsvp-done nv-fade-up">
             <div className="rsvp-done__icon">
               <Icon name="envelope" size={34} />
             </div>
@@ -212,7 +251,7 @@ export default function Rsvp() {
             </h3>
             <p className="rsvp-done__text">
               {convite.resposta!.status === 'sim'
-                ? 'Mal podemos esperar para celebrar com vocês.'
+                ? `Mal podemos esperar para celebrar com ${vao.length > 1 ? 'vocês' : 'você'}.`
                 : 'Sentiremos sua falta. Obrigado por nos avisar com carinho.'}
             </p>
             {convite.integrantes.length > 1 && (
@@ -249,11 +288,6 @@ export default function Rsvp() {
 
         {convite && !respondeu && (
           <form className="nv-card rsvp-card" onSubmit={confirmar}>
-            <label className="nv-label" htmlFor="rsvp-nome">
-              Convite
-            </label>
-            <input id="rsvp-nome" className="nv-input" value={convite.nome} readOnly />
-
             <div className="rsvp-quem-vai">
               <span className="nv-label">{convite.integrantes.length === 1 ? 'Você vai comparecer?' : 'Quem vai?'}</span>
               {convite.integrantes.length > 1 && (
@@ -273,7 +307,7 @@ export default function Rsvp() {
                 const nome = i.livre ? pessoa.nome.trim() || i.rotulo : i.nome;
                 return (
                   <li key={i.id} className={pessoa.vai ? 'rsvp-pessoa is-vai' : pessoa.vai === false ? 'rsvp-pessoa is-nao' : 'rsvp-pessoa'}>
-                    <span className="rsvp-pessoa__nome">{convite.integrantes.length === 1 ? convite.nome : nome}</span>
+                    <span className="rsvp-pessoa__nome">{nome}</span>
                     <span className="rsvp-pessoa__opcoes" role="group" aria-label={`${nome} vai?`}>
                       {(
                         [
@@ -324,6 +358,11 @@ export default function Rsvp() {
             <button type="submit" className="nv-btn nv-btn--block" disabled={carregando}>
               {carregando ? 'Enviando…' : 'Confirmar resposta'}
             </button>
+            {convite.resposta && (
+              <button type="button" className="rsvp-trocar rsvp-trocar--cancelar" onClick={() => mostrarConvite(convite)} disabled={carregando}>
+                Cancelar edição
+              </button>
+            )}
           </form>
         )}
       </div>

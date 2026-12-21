@@ -155,7 +155,7 @@ export function Carta({ convite, onFechar }: { convite: ConvitePublico; onFechar
             )}
           </div>
 
-          <p className="carta__lista-titulo">Vocês vão precisar de:</p>
+          <p className="carta__lista-titulo">{convite.integrantes.length > 1 ? 'Vocês vão' : 'Você vai'} precisar de:</p>
           <ul className="carta__lista">
             <li>traje esporte fino, em tons suaves e terrosos</li>
             <li>um lenço para as lágrimas de alegria</li>
@@ -163,9 +163,13 @@ export function Carta({ convite, onFechar }: { convite: ConvitePublico; onFechar
             <li>muito carinho para celebrar com a gente</li>
           </ul>
 
-          <p>
-            Aguardamos sua coruja — ou a confirmação aqui no site — até <strong>{casamento.rsvpAte}</strong>.
-          </p>
+          {convite.resposta ? (
+            <p>Sua coruja já chegou: recebemos a resposta. Se algo mudar, dá para editá-la até <strong>{casamento.rsvpAte}</strong>.</p>
+          ) : (
+            <p>
+              Aguardamos sua coruja — ou a confirmação aqui no site — até <strong>{casamento.rsvpAte}</strong>.
+            </p>
+          )}
           <p className="carta__assinatura">
             Com carinho,
             <span>
@@ -175,7 +179,7 @@ export function Carta({ convite, onFechar }: { convite: ConvitePublico; onFechar
 
           <div className="carta__acoes">
             <button type="button" className="nv-btn" onClick={() => ir('presenca')}>
-              Confirmar presença
+              {convite.resposta ? 'Ver minha resposta' : 'Confirmar presença'}
             </button>
             <button type="button" className="nv-btn-outline" onClick={() => ir('evento')}>
               Ver o roteiro

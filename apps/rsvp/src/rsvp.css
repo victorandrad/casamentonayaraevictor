@@ -1,6 +1,22 @@
 .rsvp { text-align: center; }
 .rsvp .nv-lead strong { color: var(--nv-rose-deep); }
-.rsvp-greeting { font-size: 26px; margin: -18px 0 34px; }
+.rsvp-ola { margin: -18px 0 30px; }
+.rsvp-greeting { font-size: 26px; margin: 0 0 4px; }
+.rsvp-trocar {
+  background: none;
+  border: 0;
+  padding: 6px;
+  font: inherit;
+  font-size: 13px;
+  color: var(--nv-text);
+  opacity: 0.75;
+  text-decoration: underline;
+  text-underline-offset: 3px;
+  cursor: pointer;
+}
+.rsvp-trocar--cancelar { display: block; margin: 14px auto 0; }
+.rsvp-abrindo { font-size: 15px; color: var(--nv-text); }
+.rsvp-done { scroll-margin-top: 88px; }
 .rsvp > .nv-card { border-radius: 18px; }
 .rsvp-card { text-align: left; }
 .rsvp-help { font-size: 15px; line-height: 1.7; color: var(--nv-text); margin: 0 0 20px; }

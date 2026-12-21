@@ -8,7 +8,6 @@ import type { ConvitePublico } from './types';
 // own copy of this module.
 const CHAVE = 'nv_convite';
 const ABRIU = 'nv:convite';
-const LER_QR = 'nv:ler-convite';
 const CARTA = 'nv:abrir-carta';
 
 export function lembrarConvite(convite: ConvitePublico) {
@@ -18,13 +17,6 @@ export function lembrarConvite(convite: ConvitePublico) {
     // storage blocked: the invite still counts for this visit
   }
   window.dispatchEvent(new CustomEvent<ConvitePublico>(ABRIU, { detail: convite }));
-}
-
-// Looks an invite up by its code (typed or read from the QR) and shares it with the whole site.
-export async function abrirConvitePorCodigo(codigo: string): Promise<ConvitePublico> {
-  const convite = await api<ConvitePublico>(`/public/convites/${encodeURIComponent(codigo.trim().toUpperCase())}`);
-  lembrarConvite(convite);
-  return convite;
 }
 
 // "Not my invite": forgets it on this device, so the site shows only what is public again.
@@ -45,13 +37,6 @@ export function aoMudarConvite(fn: (convite: ConvitePublico | null) => void): ()
   return () => window.removeEventListener(ABRIU, ouvir);
 }
 
-// The QR reader lives in the RSVP microfrontend: other sections ask it to open.
-export const pedirLeituraDoQr = () => window.dispatchEvent(new Event(LER_QR));
-export function aoPedirLeituraDoQr(fn: () => void): () => void {
-  window.addEventListener(LER_QR, fn);
-  return () => window.removeEventListener(LER_QR, fn);
-}
-
 // The guest just opened their invite (typed the code or read the QR): the letter shows every time,
 // not only the first time on this device. It lives in evento; the RSVP asks for it.
 export const pedirCarta = () => window.dispatchEvent(new Event(CARTA));
@@ -60,7 +45,8 @@ export function aoPedirCarta(fn: () => void): () => void {
   return () => window.removeEventListener(CARTA, fn);
 }
 
-function codigoLembrado(): string | null {
+// The invite in the personal link, or the one opened on this device before.
+export function codigoLembrado(): string | null {
   const doLink = location.hash.match(/convite=([A-Za-z0-9-]+)/)?.[1];
   if (doLink) return doLink;
   try {
