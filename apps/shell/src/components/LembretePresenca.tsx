@@ -1,8 +1,9 @@
 import { useEffect, useState } from 'react';
 import { Icon, nomesDoConvite, useConsentimento, useConvite } from '@nv/shared';
 
-// Reminder to answer the RSVP: it stays until the invite has an answer (going or not), with no way to
-// dismiss it. It waits for the cookie notice and steps aside while the RSVP section is on screen; the
+// Reminder to answer the RSVP, only for a guest with an invite open: it stays until that invite has an
+// answer (going or not), with no way to dismiss it. Without an invite the site can't tell who already
+// answered, so it says nothing. It waits for the cookie notice and steps aside while the RSVP section is on screen; the
 // opening map and the invite letter sit above it.
 export function LembretePresenca() {
   const convite = useConvite();
@@ -34,9 +35,9 @@ export function LembretePresenca() {
   }, []);
 
   const portaria = /checkin=|scanner/.test(location.hash);
-  if (!pronto || noRsvp || portaria || consentimento === null || convite?.resposta) return null;
+  if (!pronto || noRsvp || portaria || consentimento === null || !convite || convite.resposta) return null;
 
-  const varios = (convite?.integrantes.length ?? 0) > 1;
+  const varios = convite.integrantes.length > 1;
   return (
     <aside className="shell-lembrete" role="status" aria-labelledby="shell-lembrete-titulo">
       <span className="shell-lembrete__icone" aria-hidden>
@@ -44,14 +45,12 @@ export function LembretePresenca() {
       </span>
       <div>
         <p id="shell-lembrete-titulo" className="shell-lembrete__titulo">
-          {convite ? `${nomesDoConvite(convite)}, ${varios ? 'vocês vêm' : 'você vem'}?` : 'Já confirmou sua presença?'}
+          {`${nomesDoConvite(convite)}, ${varios ? 'vocês vêm' : 'você vem'}?`}
         </p>
         <p className="shell-lembrete__texto">
-          {convite
-            ? varios
-              ? 'Ainda falta a sua resposta. Conte para a gente quem vai e quem não poderá ir.'
-              : 'Ainda falta a sua resposta. Conte para a gente se você vem.'
-            : 'Abra o seu convite com o código impresso e conte para a gente se você vem.'}
+          {varios
+            ? 'Ainda falta a sua resposta. Conte para a gente quem vai e quem não poderá ir.'
+            : 'Ainda falta a sua resposta. Conte para a gente se você vem.'}
         </p>
         <div className="shell-lembrete__acoes">
           <a href="#presenca" className="nv-btn" onClick={() => setNoRsvp(true)}>
