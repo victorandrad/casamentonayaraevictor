@@ -1,15 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import {
-  aoMudarConvite,
-  casamento,
-  codigoLembrado,
-  esquecerConvite,
-  Icon,
-  lembrarConvite,
-  nomesDoConvite,
-  pedirCarta,
-  SectionHeader,
-} from '@nv/shared';
+import { casamento, definirConvite, Icon, limparConvitesGuardados, nomesDoConvite, SectionHeader } from '@nv/shared';
 import { ApiError, errorMessage } from '@nv/shared/api';
 import type { ConvitePublico } from '@nv/shared/types';
 import { buscarConvite, hashParam, responderConvite } from './storage';
@@ -62,74 +52,68 @@ export default function Rsvp() {
   const [erro, setErro] = useState('');
   const [carregando, setCarregando] = useState(false);
   const [lendoQr, setLendoQr] = useState(false);
-  // The invite from the link or from an earlier visit is on its way: don't ask for the code meanwhile.
-  const [abrindo, setAbrindo] = useState(() => codigoLembrado() !== null);
+  // The invite from the personal link is on its way: don't ask for the code meanwhile.
+  const [abrindo, setAbrindo] = useState(() => hashParam('convite') !== null);
   const cartao = useRef<HTMLDivElement>(null);
 
-  const aberto = useRef<ConvitePublico | null>(null);
   const mostrarConvite = (c: ConvitePublico | null) => {
-    aberto.current = c;
     setConvite(c);
     setForm(formDe(c));
     setEditando(!c?.resposta);
     setErro('');
-    if (!c) setCodigo('');
+    setCodigo('');
   };
-  const abrirConvite = (c: ConvitePublico) => {
+  const abrirConvite = (c: ConvitePublico | null) => {
     mostrarConvite(c);
-    lembrarConvite(c);
+    definirConvite(c);
   };
 
-  // Follows the invite if another section changes it.
-  useEffect(
-    () =>
-      aoMudarConvite((c) => {
-        if (c?.codigo !== aberto.current?.codigo) mostrarConvite(c);
-      }),
-    [],
-  );
-
-  // `carta`: the guest opened it just now (code or QR), so the invite letter shows again.
-  const carregar = async (code: string, carta = false) => {
+  const carregar = async (code: string) => {
     setCarregando(true);
     setErro('');
     try {
       abrirConvite(await buscarConvite(code));
-      if (carta) pedirCarta();
     } catch (error) {
+      setCodigo(code); // from a link or QR: the guest can just try again
       setErro(error instanceof ApiError && error.status === 404 ? 'Código não encontrado. Confira com os noivos.' : errorMessage(error));
     } finally {
       setCarregando(false);
     }
   };
 
+  // One phone may answer for several invites: closes this one and goes back to the code and the QR reader.
+  const abrirOutro = () => {
+    abrirConvite(null);
+    requestAnimationFrame(() => {
+      document.getElementById('presenca')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      // On a phone the keyboard would cover the QR button.
+      if (matchMedia('(pointer: fine)').matches) document.getElementById('rsvp-codigo')?.focus({ preventScroll: true });
+    });
+  };
+
   // Personal invite links look like https://site/#convite=NV-A1B2. The browser
   // can't jump there on its own (it isn't an element id), so bring the RSVP
-  // section into view once the invite is loaded. Guests who opened their invite
-  // on an earlier visit find it here already, without being taken anywhere.
+  // section into view once the invite is loaded. A second link opened in the
+  // same tab only changes the hash, without reloading the page.
   useEffect(() => {
-    const doLink = hashParam('convite');
-    if (doLink) {
-      carregar(doLink)
+    limparConvitesGuardados();
+    const abrirDoLink = () => {
+      const code = hashParam('convite');
+      if (!code) return;
+      abrirConvite(null);
+      setAbrindo(true);
+      carregar(code)
         .then(levarAteRsvp)
         .finally(() => setAbrindo(false));
-      return;
-    }
-    const lembrado = codigoLembrado();
-    if (!lembrado) return;
-    buscarConvite(lembrado)
-      .then((c) => {
-        if (!aberto.current) mostrarConvite(c);
-      })
-      .catch(() => {
-        // deleted invite or offline: ask for the code
-      })
-      .finally(() => setAbrindo(false));
+    };
+    abrirDoLink();
+    window.addEventListener('hashchange', abrirDoLink);
+    return () => window.removeEventListener('hashchange', abrirDoLink);
   }, []);
 
   const buscar = (e: FormEvent) => {
     e.preventDefault();
-    if (codigo.trim()) carregar(codigo, true);
+    if (codigo.trim()) carregar(codigo);
   };
 
   const confirmar = async (e: FormEvent) => {
@@ -183,8 +167,8 @@ export default function Rsvp() {
         {convite && (
           <div className="rsvp-ola">
             <p className="nv-italic rsvp-greeting">Olá, {nomesDoConvite(convite)}!</p>
-            <button type="button" className="rsvp-trocar" onClick={esquecerConvite}>
-              Não é o seu convite?
+            <button type="button" className="nv-btn-ghost rsvp-outro" onClick={abrirOutro}>
+              Abrir outro convite
             </button>
           </div>
         )}
@@ -234,9 +218,7 @@ export default function Rsvp() {
             onCodigo={(code) => {
               setLendoQr(false);
               setCodigo(code);
-              // Keep the personal link in the address bar, like opening it directly.
-              history.replaceState(null, '', `${location.pathname}${location.search}#convite=${code}`);
-              carregar(code, true);
+              carregar(code);
             }}
           />
         )}
@@ -280,9 +262,14 @@ export default function Rsvp() {
                 </p>
               </div>
             )}
-            <button className="nv-btn-ghost" onClick={() => setEditando(true)}>
-              Editar resposta
-            </button>
+            <div className="rsvp-done__acoes">
+              <button type="button" className="nv-btn" onClick={abrirOutro}>
+                Confirmar outro convite
+              </button>
+              <button type="button" className="nv-btn-ghost" onClick={() => setEditando(true)}>
+                Editar resposta
+              </button>
+            </div>
           </div>
         )}
 
@@ -359,7 +346,7 @@ export default function Rsvp() {
               {carregando ? 'Enviando…' : 'Confirmar resposta'}
             </button>
             {convite.resposta && (
-              <button type="button" className="rsvp-trocar rsvp-trocar--cancelar" onClick={() => mostrarConvite(convite)} disabled={carregando}>
+              <button type="button" className="rsvp-cancelar" onClick={() => mostrarConvite(convite)} disabled={carregando}>
                 Cancelar edição
               </button>
             )}

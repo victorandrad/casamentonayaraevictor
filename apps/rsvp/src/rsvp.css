@@ -1,8 +1,10 @@
 .rsvp { text-align: center; }
 .rsvp .nv-lead strong { color: var(--nv-rose-deep); }
 .rsvp-ola { margin: -18px 0 30px; }
-.rsvp-greeting { font-size: 26px; margin: 0 0 4px; }
-.rsvp-trocar {
+.rsvp-greeting { font-size: 26px; margin: 0 0 14px; }
+.rsvp-cancelar {
+  display: block;
+  margin: 14px auto 0;
   background: none;
   border: 0;
   padding: 6px;
@@ -14,7 +16,7 @@
   text-underline-offset: 3px;
   cursor: pointer;
 }
-.rsvp-trocar--cancelar { display: block; margin: 14px auto 0; }
+.rsvp-done__acoes { display: flex; flex-wrap: wrap; gap: 12px; justify-content: center; }
 .rsvp-abrindo { font-size: 15px; color: var(--nv-text); }
 .rsvp-done { scroll-margin-top: 88px; }
 .rsvp > .nv-card { border-radius: 18px; }

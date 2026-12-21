@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
 import {
-  aoPedirCarta,
   Icon,
   locais,
   MapsLink,
@@ -9,7 +8,7 @@ import {
   type IconName,
 } from '@nv/shared';
 import type { LocalEvento } from '@nv/shared/types';
-import { Carta, cartaJaVista } from './Carta';
+import { Carta } from './Carta';
 import './evento.css';
 
 // Google Maps route from the church to the reception, for guests invited to both.
@@ -24,14 +23,11 @@ export default function Evento() {
   const recepcao = convite?.recepcao ?? null;
   // Guests whose invite is for the ceremony only get a note about when to greet the couple.
   const soCerimonia = convite != null && recepcao == null;
-  // Every invite gets its letter the first time it is opened on this device, and again whenever the
-  // guest opens it by code or QR.
-  const [carta, setCarta] = useState(false);
-  useEffect(() => {
-    if (convite && !cartaJaVista(convite.codigo)) setCarta(true);
-  }, [convite]);
-  useEffect(() => aoPedirCarta(() => setCarta(true)), []);
-  const fecharCarta = useCallback(() => setCarta(false), []);
+  // The letter opens with every invite; answering the RSVP updates the same invite and doesn't reopen it.
+  const [carta, setCarta] = useState<'nova' | 'reler' | null>(null);
+  const codigo = convite?.codigo;
+  useEffect(() => setCarta(codigo === undefined ? null : 'nova'), [codigo]);
+  const fecharCarta = useCallback(() => setCarta(null), []);
   const cards: Array<{ icon: IconName; titulo: string; local: LocalEvento }> = [
     { icon: 'church', titulo: 'Cerimônia', local: locais.cerimonia },
     ...(recepcao ? [{ icon: 'cheers' as const, titulo: 'Recepção', local: recepcao }] : []),
@@ -43,24 +39,14 @@ export default function Evento() {
         <SectionHeader eyebrow="O grande dia" title={recepcao ? 'Cerimônia & Recepção' : 'Cerimônia'} />
 
         {convite && (
-          <div className="evento-convite nv-fade-up">
-            <p className="evento-convite__nome">
-              Convite de <strong>{convite.nome}</strong>
-            </p>
-            {recepcao && (
-              <p className="evento-convite__etapas">
-                <span>
-                  <Icon name="church" size={15} /> Cerimônia
-                </span>
-                <span>
-                  <Icon name="cheers" size={15} /> Recepção
-                </span>
-              </p>
-            )}
-            <button type="button" className="evento-convite__trocar" onClick={() => setCarta(true)}>
-              Rever a carta
-            </button>
-          </div>
+          <button type="button" className="evento-convite nv-fade-up" onClick={() => setCarta('reler')}>
+            <span className="evento-convite__envelope" aria-hidden />
+            <span className="evento-convite__texto">
+              <span>Convite de</span>
+              <strong>{convite.nome}</strong>
+              <span className="evento-convite__ler">Ler a carta de novo</span>
+            </span>
+          </button>
         )}
 
         <div className={cards.length === 1 ? 'evento-grid evento-grid--um' : 'evento-grid evento-grid--roteiro'}>
@@ -91,7 +77,7 @@ export default function Evento() {
           </p>
         )}
         {soCerimonia && <p className="evento-aviso nv-reveal">Os noivos receberão os cumprimentos após a cerimônia.</p>}
-        {carta && convite && <Carta convite={convite} onFechar={fecharCarta} />}
+        {carta && convite && <Carta convite={convite} reler={carta === 'reler'} onFechar={fecharCarta} />}
       </div>
     </section>
   );

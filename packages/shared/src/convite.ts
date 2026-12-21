@@ -1,80 +1,43 @@
 import { useEffect, useState } from 'react';
-import { api } from './api';
 import type { ConvitePublico } from './types';
 
-// The guest's own invite, opened in the RSVP (personal link or typed code). Its code stays in
-// localStorage so the rest of the site (the reception address, in evento) knows who is visiting on
-// later visits too. The RSVP broadcasts it with a window event, since every microfrontend has its
-// own copy of this module.
-const CHAVE = 'nv_convite';
-const ABRIU = 'nv:convite';
-const CARTA = 'nv:abrir-carta';
+// The invite open right now, in the RSVP (personal link, QR or typed code). It lives only in this page's
+// memory: the same phone may answer for several invites, so a reload always starts with none. It sits on
+// `window` and is broadcast with an event because every microfrontend has its own copy of this module,
+// and some load after the invite is already open.
+const MUDOU = 'nv:convite';
+type ComConvite = Window & { __nvConvite?: ConvitePublico | null };
 
-export function lembrarConvite(convite: ConvitePublico) {
-  try {
-    localStorage.setItem(CHAVE, convite.codigo);
-  } catch {
-    // storage blocked: the invite still counts for this visit
-  }
-  window.dispatchEvent(new CustomEvent<ConvitePublico>(ABRIU, { detail: convite }));
-}
+const conviteAberto = () => (window as ComConvite).__nvConvite ?? null;
 
-// "Not my invite": forgets it on this device, so the site shows only what is public again.
-export function esquecerConvite() {
-  try {
-    localStorage.removeItem(CHAVE);
-  } catch {
-    // storage blocked: nothing was kept
-  }
+// Opens an invite for the whole site, or closes it (null). The code also leaves the address, or a reload
+// would open it again.
+export function definirConvite(convite: ConvitePublico | null) {
+  (window as ComConvite).__nvConvite = convite;
   if (/convite=/.test(location.hash)) history.replaceState(null, '', `${location.pathname}${location.search}`);
-  window.dispatchEvent(new CustomEvent<ConvitePublico | null>(ABRIU, { detail: null }));
-}
-
-// Any section can open or forget the invite; the others follow along.
-export function aoMudarConvite(fn: (convite: ConvitePublico | null) => void): () => void {
-  const ouvir = (e: Event) => fn((e as CustomEvent<ConvitePublico | null>).detail);
-  window.addEventListener(ABRIU, ouvir);
-  return () => window.removeEventListener(ABRIU, ouvir);
-}
-
-// The guest just opened their invite (typed the code or read the QR): the letter shows every time,
-// not only the first time on this device. It lives in evento; the RSVP asks for it.
-export const pedirCarta = () => window.dispatchEvent(new Event(CARTA));
-export function aoPedirCarta(fn: () => void): () => void {
-  window.addEventListener(CARTA, fn);
-  return () => window.removeEventListener(CARTA, fn);
-}
-
-// The invite in the personal link, or the one opened on this device before.
-export function codigoLembrado(): string | null {
-  const doLink = location.hash.match(/convite=([A-Za-z0-9-]+)/)?.[1];
-  if (doLink) return doLink;
-  try {
-    return localStorage.getItem(CHAVE);
-  } catch {
-    return null;
-  }
+  window.dispatchEvent(new Event(MUDOU));
 }
 
 export function useConvite(): ConvitePublico | null {
-  const [convite, setConvite] = useState<ConvitePublico | null>(null);
+  const [convite, setConvite] = useState(conviteAberto);
   useEffect(() => {
-    const parar = aoMudarConvite(setConvite);
-    const codigo = codigoLembrado();
-    const controle = new AbortController();
-    if (codigo) {
-      api<ConvitePublico>(`/public/convites/${encodeURIComponent(codigo)}`, { signal: controle.signal })
-        .then((c) => setConvite((atual) => atual ?? c))
-        .catch(() => {
-          // deleted invite or offline: show only what is public
-        });
-    }
-    return () => {
-      parar();
-      controle.abort();
-    };
+    const atualizar = () => setConvite(conviteAberto());
+    atualizar();
+    window.addEventListener(MUDOU, atualizar);
+    return () => window.removeEventListener(MUDOU, atualizar);
   }, []);
   return convite;
+}
+
+// Earlier versions kept the invite and the letters already seen on the device: clears what they left.
+export function limparConvitesGuardados() {
+  try {
+    Object.keys(localStorage)
+      .filter((chave) => chave === 'nv_convite' || chave.startsWith('nv_carta_vista_'))
+      .forEach((chave) => localStorage.removeItem(chave));
+  } catch {
+    // storage blocked: nothing was kept
+  }
 }
 
 // How to greet the invite's people: their names ("Maria, João e Miguel"), leaving out members whose
