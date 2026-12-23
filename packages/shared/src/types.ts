@@ -233,7 +233,15 @@ export type TokenClaudeCriado = { token: TokenClaude; valor: string };
 
 // ---- The site's assistant ----
 
-export type MensagemChat = { de: 'convidado' | 'assistente'; texto: string };
+// What the assistant prepared for the guest to review and send with a tap. `vai`: everyone, nobody, or null
+// to choose person by person.
+export type AcaoAssistente =
+  | { tipo: 'presenca'; vai: boolean | null }
+  | { tipo: 'recado'; nome: string; mensagem: string }
+  | { tipo: 'carrinho'; itens: Array<{ id: string; nome: string; valorCentavos: number; quantidade: number }> };
+// `acao`, on the way back to the API: only which card it was and whether the guest finished it.
+export type MensagemChat = { de: 'convidado' | 'assistente'; texto: string; acao?: { tipo: AcaoAssistente['tipo']; feito: boolean } };
+export type RespostaChat = { texto: string; acao?: AcaoAssistente };
 // `codigo`: the invite open in the page. The API looks it up to know what this guest may hear about.
 export type ChatInput = { codigo?: string; mensagens: MensagemChat[] };
 export type AjustesAssistente = { ligado: boolean };

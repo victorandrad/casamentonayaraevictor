@@ -81,6 +81,7 @@ body:has(.shell-lembrete) .assistente-botao { bottom: calc(max(16px, env(safe-ar
   overflow-y: auto;
   overscroll-behavior: contain;
 }
+.assistente__lista > * { flex: none; }
 .assistente__fala {
   align-self: flex-start;
   max-width: 86%;
@@ -116,6 +117,42 @@ body:has(.shell-lembrete) .assistente-botao { bottom: calc(max(16px, env(safe-ar
 }
 .assistente__sugestoes button:hover { background: var(--nv-blush-soft); }
 .assistente__erro { margin: 0; font-size: 14px; line-height: 1.5; color: #a03d33; }
+
+/* A card to review and send: RSVP, message for the wall, gifts for the cart */
+.assistente-cartao {
+  align-self: stretch;
+  display: grid;
+  gap: 12px;
+  padding: 16px;
+  border: 1px solid var(--nv-rose);
+  border-radius: 16px;
+  background: #fff;
+  font-size: 15px;
+}
+.assistente-cartao h3 { margin: 0; font-family: var(--nv-serif); font-weight: 400; font-size: 17px; color: var(--nv-ink); }
+.assistente-cartao .nv-input { margin: 0; padding: 11px 14px; }
+.assistente-cartao .nv-btn { min-height: 44px; padding: 12px 18px; font-size: 12px; }
+.assistente-cartao ul { display: grid; gap: 12px; margin: 0; padding: 0; list-style: none; }
+.assistente-cartao li { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 6px 12px; overflow-wrap: anywhere; }
+.assistente-cartao__pessoas li > .nv-input { flex-basis: 100%; }
+.assistente-cartao__opcoes { display: flex; gap: 6px; margin-left: auto; }
+.assistente-cartao__opcoes button {
+  min-height: 40px;
+  padding: 0 14px;
+  border: 1px solid var(--nv-border-strong);
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--nv-text);
+  cursor: pointer;
+}
+.assistente-cartao__opcoes button[aria-pressed='true'] { border-color: var(--nv-rose-deep); background: var(--nv-rose-deep); color: #fff; }
+.assistente-cartao__itens li { flex-wrap: nowrap; }
+.assistente-cartao__itens strong { flex: none; font-weight: 500; color: var(--nv-rose-deep); }
+.assistente-cartao--feito { display: block; border-color: #b9c9a9; background: #f3f7ee; line-height: 1.55; color: #4f6b3e; }
+.assistente-cartao--feito a,
+.assistente-cartao--feito button { padding: 0; border: 0; background: none; font: inherit; color: var(--nv-rose-deep); text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
 .assistente__escrevendo { display: flex; gap: 5px; padding: 15px 16px; }
 .assistente__escrevendo i {

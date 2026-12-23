@@ -49,7 +49,8 @@ export function AssistenteSite() {
     <div className="painel-card painel-narrow">
       <h3 className="painel-h3">Assistente do site</h3>
       <p className="painel-hint">
-        Uma janela de conversa que tira dúvidas dos convidados: data, horário, endereço, traje, presentes e confirmação. A
+        Uma janela de conversa que tira dúvidas dos convidados: data, horário, endereço, traje, presentes e confirmação. Também
+        prepara a resposta de presença, um recado para o mural e presentes no carrinho, que só são enviados quando a pessoa toca no botão. A
         recepção só é citada para quem abriu um convite que a inclui. As conversas não ficam guardadas no
         site. Quem responde é o Claude Haiku 5.5, cerca de US$ 0,001 por pergunta.
       </p>

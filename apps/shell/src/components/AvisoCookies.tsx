@@ -79,7 +79,8 @@ export function AvisoCookies() {
                 pedir avisos de um pagamento, o navegador os recebe só até o pedido terminar. Se algo der errado no site,
                 um relatório técnico do erro (sem seu nome, código do convite ou cookies) vai para um servidor nosso, para
                 podermos corrigir. Se você usar o assistente, o que escrever nele vai para a Anthropic, a empresa da
-                inteligência artificial que responde, sem o seu nome nem o código do convite.
+                inteligência artificial que responde, com quantas pessoas há no convite aberto e se já responderam. Nomes
+                e código do convite não vão, a não ser que você os escreva na conversa.
               </p>
             </div>
             <Interruptor id="cookies-essenciais" ligado bloqueado />

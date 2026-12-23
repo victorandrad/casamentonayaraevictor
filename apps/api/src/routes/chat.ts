@@ -31,6 +31,12 @@ export async function chatRoutes(app: FastifyInstance) {
                 properties: {
                   de: { enum: ['convidado', 'assistente'] },
                   texto: { type: 'string', minLength: 1, maxLength: 2000, pattern: '\\S' },
+                  acao: {
+                    type: 'object',
+                    required: ['tipo', 'feito'],
+                    additionalProperties: false,
+                    properties: { tipo: { enum: ['presenca', 'recado', 'carrinho'] }, feito: { type: 'boolean' } },
+                  },
                 },
               },
             },
@@ -52,7 +58,7 @@ export async function chatRoutes(app: FastifyInstance) {
       // The invite comes from the database, never from the browser: it decides what the assistant knows.
       const convite = codigo ? await repo.findConvite(codigo) : null;
       try {
-        return { texto: await responder(mensagens, convite) };
+        return await responder(mensagens, convite);
       } catch (error) {
         if (error instanceof LimiteDoDia) {
           return reply.code(429).send({ erro: 'O assistente já respondeu muita gente hoje. Tente amanhã ou fale com os noivos.' });

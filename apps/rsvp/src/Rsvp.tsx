@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
-import { casamento, definirConvite, Icon, limparConvitesGuardados, nomesDoConvite, SectionHeader } from '@nv/shared';
+import { casamento, definirConvite, Icon, limparConvitesGuardados, nomesDoConvite, SectionHeader, useConvite } from '@nv/shared';
 import { ApiError, errorMessage } from '@nv/shared/api';
 import type { ConvitePublico } from '@nv/shared/types';
 import { buscarConvite, hashParam, responderConvite } from './storage';
@@ -110,6 +110,12 @@ export default function Rsvp() {
     window.addEventListener('hashchange', abrirDoLink);
     return () => window.removeEventListener('hashchange', abrirDoLink);
   }, []);
+
+  // Opened or answered elsewhere on the page (the assistant): show the same here.
+  const aberto = useConvite();
+  useEffect(() => {
+    if (aberto && aberto !== convite) mostrarConvite(aberto);
+  }, [aberto]); // eslint-disable-line react-hooks/exhaustive-deps
 
   const buscar = (e: FormEvent) => {
     e.preventDefault();

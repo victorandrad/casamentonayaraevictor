@@ -2,11 +2,12 @@
 // registers the API key in the panel; it is kept encrypted and never goes back to a browser.
 // Conversations aren't stored: each question arrives with the ones before it.
 import Anthropic from '@anthropic-ai/sdk';
-import type { AssistenteAdmin, ConvitePublico, MensagemChat } from '@nv/shared/types';
-import { conferirResposta, REGRAS_E_FATOS, situacaoAtual } from './assistentePrompt.ts';
+import type { AssistenteAdmin, ConvitePublico, MensagemChat, RespostaChat } from '@nv/shared/types';
+import { acaoDaFerramenta, ferramentas, FRASE_DA_ACAO, listaDePresentes, paraOModelo } from './assistenteAcoes.ts';
+import { conferirResposta, REGRAS_E_FATOS, SEM_INFORMACAO, situacaoAtual } from './assistentePrompt.ts';
 import { query, queryOne } from './db.ts';
 import { cifrar, decifrar } from './mercadopagoConta.ts';
-import { getPresentear } from './repo.ts';
+import { getPresentear, getTaxa, listPresentes } from './repo.ts';
 
 // The couple's choice: always the cheapest model.
 const MODELO = 'claude-haiku-5-5';
@@ -92,7 +93,7 @@ async function contarPergunta(): Promise<void> {
   if (!contou) throw new LimiteDoDia();
 }
 
-export async function responder(mensagens: MensagemChat[], convite: ConvitePublico | null): Promise<string> {
+export async function responder(mensagens: MensagemChat[], convite: ConvitePublico | null): Promise<RespostaChat> {
   const linha = await ler();
   if (!linha?.ligado) throw new AssistenteIndisponivel('desligado');
   let chave: string;
@@ -102,7 +103,8 @@ export async function responder(mensagens: MensagemChat[], convite: ConvitePubli
     anotarErro('A chave guardada não pôde ser lida (a senha do banco mudou?). Cadastre a chave de novo.');
     throw new AssistenteIndisponivel('chave ilegível');
   }
-  const presentear = await getPresentear();
+  const [presentear, taxa] = await Promise.all([getPresentear(), getTaxa()]);
+  const presentes = presentear ? await listPresentes() : [];
   await contarPergunta();
 
   try {
@@ -113,18 +115,30 @@ export async function responder(mensagens: MensagemChat[], convite: ConvitePubli
       output_config: { effort: 'medium' },
       system: [
         { type: 'text', text: REGRAS_E_FATOS, cache_control: { type: 'ephemeral' } },
+        ...(presentear ? [{ type: 'text' as const, text: listaDePresentes(presentes, taxa), cache_control: { type: 'ephemeral' as const } }] : []),
         { type: 'text', text: situacaoAtual({ convite, presentear, agora: new Date() }) },
       ],
-      messages: mensagens.map((m) => ({ role: m.de === 'convidado' ? ('user' as const) : ('assistant' as const), content: m.texto })),
+      tools: ferramentas(presentear),
+      messages: paraOModelo(mensagens),
     });
     ultimoErro = null;
-    if (resposta.stop_reason === 'refusal') return 'Não consigo ajudar com isso. Se for algo do casamento, tente perguntar de outro jeito.';
+    if (resposta.stop_reason === 'refusal') {
+      return { texto: 'Não consigo ajudar com isso. Se for algo do casamento, tente perguntar de outro jeito.' };
+    }
     const texto = resposta.content
       .flatMap((bloco) => (bloco.type === 'text' ? [bloco.text] : []))
       .join('')
       .trim();
+    // Cut off mid-call, a tool's input may be incomplete.
+    const chamada = resposta.stop_reason === 'tool_use' ? resposta.content.find((bloco) => bloco.type === 'tool_use') : undefined;
+    const acao = chamada && acaoDaFerramenta(chamada.name, chamada.input, { presentear, presentes, taxa });
+    if (acao) {
+      const conferido = conferirResposta(texto, convite);
+      return { texto: !texto || conferido === SEM_INFORMACAO ? FRASE_DA_ACAO[acao.tipo] : texto, acao };
+    }
+    if (chamada) return { texto: 'Não consegui preparar isso. Pode me dizer de outro jeito?' };
     if (!texto) throw new AssistenteIndisponivel(`resposta vazia (${resposta.stop_reason})`);
-    return conferirResposta(texto, convite);
+    return { texto: conferirResposta(texto, convite) };
   } catch (error) {
     if (error instanceof Anthropic.APIError) {
       anotarErro(`${error.status ?? 'sem conexão'}: ${error.message}`);

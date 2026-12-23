@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from 'react';
-import { Carregando, EstadoVazio, SectionHeader, Skeleton } from '@nv/shared';
+import { Carregando, EstadoVazio, SectionHeader, Skeleton, useAoPublicarRecado } from '@nv/shared';
 import { api, errorMessage } from '@nv/shared/api';
 import type { Recado, RecadoInput } from '@nv/shared/types';
 import './mural.css';
@@ -20,6 +20,8 @@ export default function Recados() {
       .finally(() => setCarregando(false));
     return () => controller.abort();
   }, []);
+
+  useAoPublicarRecado((novo) => setRecados((list) => [novo, ...list]));
 
   const submit = async (e: FormEvent) => {
     e.preventDefault();

@@ -7,3 +7,4 @@ export * from './galeria';
 export * from './consentimento';
 export * from './navegacao';
 export * from './convite';
+export * from './acoes';

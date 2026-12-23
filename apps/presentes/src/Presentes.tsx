@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { Carregando, EstadoVazio, Icon, Imagem, navegar, Placeholder, SectionHeader, Skeleton, type IconName } from '@nv/shared';
+import { Carregando, EstadoVazio, Icon, Imagem, navegar, Placeholder, SectionHeader, Skeleton, useAoPedirPresentes, type IconName } from '@nv/shared';
 import { errorMessage, formatBRL } from '@nv/shared/api';
 import { iconeDaCategoria } from '@nv/shared/categorias';
 import type { ListaPresentes, Presente } from '@nv/shared/types';
-import { useCarrinho } from './carrinho';
+import { MAX_QUANTIDADE, useCarrinho } from './carrinho';
 import { buscarLista } from './lista';
 import { pedidoEmAberto } from './pagamento';
 import { Paginacao, POR_PAGINA, gravarFiltro, lerFiltro, type Filtro } from './Paginacao';
@@ -116,6 +116,22 @@ export default function Presentes() {
   };
 
   const noCarrinho = (id: string) => carrinho.itens.find((i) => i.id === id)?.quantidade ?? 0;
+
+  // Gifts the assistant's card asks for, under the same rules as the buttons.
+  useAoPedirPresentes((itens) => {
+    if (!lista?.presentear) return null;
+    let adicionados = 0;
+    for (const { id, quantidade } of itens) {
+      const presente = lista.presentes.find((p) => p.id === id);
+      if (!presente) continue;
+      const cabem = Math.min(MAX_QUANTIDADE, presente.disponivel ?? MAX_QUANTIDADE) - noCarrinho(id);
+      for (let i = 0; i < Math.min(quantidade, cabem); i++) {
+        carrinho.dispatch({ tipo: 'adicionar', presente });
+        adicionados++;
+      }
+    }
+    return adicionados;
+  });
 
   // Client-side pagination: the cart syncs against the whole list, and a wedding
   // list has at most a few hundred gifts, so it all comes in one request.

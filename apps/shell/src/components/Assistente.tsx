@@ -1,13 +1,16 @@
-import { useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { Icon, locais, useConvite } from '@nv/shared';
+import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
+import { definirConvite, Icon, locais, useConvite } from '@nv/shared';
 import { api, errorMessage } from '@nv/shared/api';
-import type { ChatInput, MensagemChat } from '@nv/shared/types';
+import type { AcaoAssistente, ChatInput, ConvitePublico, RespostaChat } from '@nv/shared/types';
+import { AcaoDoAssistente } from './AcaoDoAssistente';
 import './assistente.css';
 
-const SUGESTOES = ['Que horas é a cerimônia?', 'Como chego à igreja?', 'Qual é o traje?', 'Como confirmo a presença?'];
+const SUGESTOES = ['Que horas é a cerimônia?', 'Como chego à igreja?', 'Qual é o traje?', 'Quero confirmar presença', 'Quero deixar um recado'];
 const MAX_PERGUNTA = 500;
 // How many messages go along with each question (odd: starts and ends with the guest).
 const MAX_CONTEXTO = 11;
+
+type Mensagem = { de: 'convidado' | 'assistente'; texto: string; acao?: AcaoAssistente; feito?: boolean };
 
 const comMouse = () => matchMedia('(pointer: fine)').matches;
 
@@ -36,6 +39,8 @@ export function Assistente() {
   const convite = useConvite();
   const [disponivel, setDisponivel] = useState(false);
   const [aberto, setAberto] = useState(false);
+  // An invite opened by the assistant's own card: its new conversation starts at the answer.
+  const [peloCartao, setPeloCartao] = useState<string | null>(null);
 
   useEffect(() => {
     const controle = new AbortController();
@@ -46,11 +51,42 @@ export function Assistente() {
   }, []);
 
   if (!disponivel || /checkin=|scanner/.test(location.hash)) return null;
-  return <Conversa key={convite?.codigo ?? ''} codigo={convite?.codigo} aberto={aberto} onAbrir={setAberto} />;
+  const abrirConvite = (novo: ConvitePublico) => {
+    setPeloCartao(novo.codigo);
+    definirConvite(novo);
+  };
+  return (
+    <Conversa
+      key={convite?.codigo ?? ''}
+      codigo={convite?.codigo}
+      inicio={convite && convite.codigo === peloCartao ? CONVITE_ABERTO : []}
+      aberto={aberto}
+      onAbrir={setAberto}
+      onConvite={abrirConvite}
+    />
+  );
 }
 
-function Conversa({ codigo, aberto, onAbrir }: { codigo?: string; aberto: boolean; onAbrir: (aberto: boolean) => void }) {
-  const [mensagens, setMensagens] = useState<MensagemChat[]>([]);
+const CONVITE_ABERTO: Mensagem[] = [{ de: 'assistente', texto: 'Abri o seu convite. Quem vem?', acao: { tipo: 'presenca', vai: null } }];
+
+type ConversaProps = {
+  codigo?: string;
+  inicio: Mensagem[];
+  aberto: boolean;
+  onAbrir: (aberto: boolean) => void;
+  onConvite: (convite: ConvitePublico) => void;
+};
+
+// The last messages as the API takes them: from a guest's one on, and of a card only what became of it.
+function paraEnviar(conversa: Mensagem[]): ChatInput['mensagens'] {
+  const ultimas = conversa.slice(-MAX_CONTEXTO);
+  return ultimas
+    .slice(ultimas.findIndex((m) => m.de === 'convidado'))
+    .map(({ de, texto, acao, feito }) => ({ de, texto: texto.slice(0, 2000), ...(acao ? { acao: { tipo: acao.tipo, feito: !!feito } } : {}) }));
+}
+
+function Conversa({ codigo, inicio, aberto, onAbrir, onConvite }: ConversaProps) {
+  const [mensagens, setMensagens] = useState<Mensagem[]>(inicio);
   const [texto, setTexto] = useState('');
   const [esperando, setEsperando] = useState(false);
   const [erro, setErro] = useState('');
@@ -95,7 +131,7 @@ function Conversa({ codigo, aberto, onAbrir }: { codigo?: string; aberto: boolea
   const perguntar = async (pergunta: string) => {
     const limpa = pergunta.trim();
     if (!limpa || esperando) return;
-    const conversa: MensagemChat[] = [...mensagens, { de: 'convidado', texto: limpa }];
+    const conversa: Mensagem[] = [...mensagens, { de: 'convidado', texto: limpa }];
     setMensagens(conversa);
     setTexto('');
     setErro('');
@@ -103,13 +139,13 @@ function Conversa({ codigo, aberto, onAbrir }: { codigo?: string; aberto: boolea
     const controle = new AbortController();
     pedido.current = controle;
     try {
-      const body: ChatInput = { codigo, mensagens: conversa.slice(-MAX_CONTEXTO).map((m) => ({ ...m, texto: m.texto.slice(0, 2000) })) };
-      const resposta = await api<{ texto: string }>('/public/chat', { method: 'POST', body, signal: controle.signal });
-      setMensagens([...conversa, { de: 'assistente', texto: resposta.texto }]);
+      const body: ChatInput = { codigo, mensagens: paraEnviar(conversa) };
+      const resposta = await api<RespostaChat>('/public/chat', { method: 'POST', body, signal: controle.signal });
+      setMensagens((ms) => [...ms, { de: 'assistente', ...resposta }]);
     } catch (error) {
       if (controle.signal.aborted) return;
       // The question goes back to the field, so trying again is one tap.
-      setMensagens(mensagens);
+      setMensagens((ms) => ms.slice(0, -1));
       setTexto(limpa);
       setErro(errorMessage(error));
     }
@@ -156,8 +192,17 @@ function Conversa({ codigo, aberto, onAbrir }: { codigo?: string; aberto: boolea
         </button>
       </header>
 
-      <div ref={lista} className="assistente__lista" role="log" aria-live="polite" tabIndex={0} aria-label="Conversa">
-        <p className="assistente__fala">Olá! Posso ajudar com o horário, o endereço, o traje, os presentes e a confirmação de presença.</p>
+      <div
+        ref={lista}
+        className="assistente__lista"
+        role="log"
+        aria-live="polite"
+        tabIndex={0}
+        aria-label="Conversa"
+        // On a phone the window covers the section a link leads to.
+        onClick={(e) => !comMouse() && (e.target as Element).closest('a[href^="#"]') && onAbrir(false)}
+      >
+        <p className="assistente__fala">Olá! Posso tirar dúvidas sobre o casamento, confirmar a sua presença e deixar um recado no mural.</p>
         {mensagens.length === 0 && !esperando && (
           <div className="assistente__sugestoes">
             {SUGESTOES.map((s) => (
@@ -168,10 +213,21 @@ function Conversa({ codigo, aberto, onAbrir }: { codigo?: string; aberto: boolea
           </div>
         )}
         {mensagens.map((m, i) => (
-          <p key={i} className={m.de === 'convidado' ? 'assistente__fala assistente__fala--convidado' : 'assistente__fala'}>
-            <span className="nv-sr-only">{m.de === 'convidado' ? 'Você: ' : 'Assistente: '}</span>
-            {m.de === 'assistente' ? <Texto texto={m.texto} /> : m.texto}
-          </p>
+          <Fragment key={i}>
+            <p className={m.de === 'convidado' ? 'assistente__fala assistente__fala--convidado' : 'assistente__fala'}>
+              <span className="nv-sr-only">{m.de === 'convidado' ? 'Você: ' : 'Assistente: '}</span>
+              {m.de === 'assistente' ? <Texto texto={m.texto} /> : m.texto}
+            </p>
+            {m.acao && (
+              <AcaoDoAssistente
+                acao={m.acao}
+                feito={!!m.feito}
+                codigoCitado={mensagens[i - 1]?.texto.match(/\bNV-?[A-Z0-9]{4}\b/i)?.[0] ?? ''}
+                onFeito={() => setMensagens((ms) => ms.map((outra, n) => (n === i ? { ...outra, feito: true } : outra)))}
+                onConvite={onConvite}
+              />
+            )}
+          </Fragment>
         ))}
         {esperando && (
           <p className="assistente__fala assistente__escrevendo">
@@ -205,7 +261,7 @@ function Conversa({ codigo, aberto, onAbrir }: { codigo?: string; aberto: boolea
           <Icon name="plane" size={20} />
         </button>
       </form>
-      <p className="assistente__nota">Pode errar: na dúvida, fale com os noivos. Não escreva dados pessoais.</p>
+      <p className="assistente__nota">Pode errar: na dúvida, fale com os noivos.</p>
     </section>
   );
 }
