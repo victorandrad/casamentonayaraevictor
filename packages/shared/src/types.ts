@@ -230,3 +230,18 @@ export type MidiaEnviada = { uid: string; tipo: 'foto' | 'video'; estado: 'proce
 // Acesso do Claude: tokens for the MCP server (mcp/). The value is shown only once, when created.
 export type TokenClaude = { id: number; nome: string; criadoEm: string; usadoEm: string | null };
 export type TokenClaudeCriado = { token: TokenClaude; valor: string };
+
+// ---- The site's assistant ----
+
+export type MensagemChat = { de: 'convidado' | 'assistente'; texto: string };
+// `codigo`: the invite open in the page. The API looks it up to know what this guest may hear about.
+export type ChatInput = { codigo?: string; mensagens: MensagemChat[] };
+export type AjustesAssistente = { ligado: boolean };
+export type AssistenteAdmin = {
+  chave: { final: string; salvaEm: string } | null; // only the last 4 characters ever come back
+  ligado: boolean;
+  perguntasHoje: number;
+  perguntasMes: number;
+  limiteDiario: number;
+  ultimoErro: { quando: string; mensagem: string } | null;
+};

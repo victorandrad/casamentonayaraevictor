@@ -7,6 +7,7 @@ import { pool } from './db.ts';
 import { conciliarPendentes } from './pedidos.ts';
 import { enviarAvisos } from './push.ts';
 import { migrate } from './migrate.ts';
+import { chatRoutes } from './routes/chat.ts';
 import { publicRoutes } from './routes/public.ts';
 import { authRoutes } from './routes/auth.ts';
 import { adminRoutes } from './routes/admin.ts';
@@ -68,6 +69,7 @@ app.get('/api/health', async () => {
   return { ok: true };
 });
 await app.register(publicRoutes, { prefix: '/api/public' });
+await app.register(chatRoutes, { prefix: '/api/public' });
 await app.register(pedidosRoutes, { prefix: '/api/public' });
 await app.register(fotosConvidadosRoutes, { prefix: '/api/public' });
 await app.register(mercadoPagoWebhookRoutes, { prefix: '/api/mercadopago' });

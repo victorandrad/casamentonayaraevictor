@@ -78,7 +78,8 @@ export function AvisoCookies() {
                 vista, o login do painel dos noivos e, se você enviar fotos, seu nome e o que enviou (para poder excluir). Ficam só no seu navegador, sem rastreamento nem anúncios. Se você
                 pedir avisos de um pagamento, o navegador os recebe só até o pedido terminar. Se algo der errado no site,
                 um relatório técnico do erro (sem seu nome, código do convite ou cookies) vai para um servidor nosso, para
-                podermos corrigir.
+                podermos corrigir. Se você usar o assistente, o que escrever nele vai para a Anthropic, a empresa da
+                inteligência artificial que responde, sem o seu nome nem o código do convite.
               </p>
             </div>
             <Interruptor id="cookies-essenciais" ligado bloqueado />

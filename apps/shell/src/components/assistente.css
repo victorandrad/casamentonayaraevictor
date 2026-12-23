@@ -1,0 +1,161 @@
+/* The site's assistant: the floating button and the conversation. */
+.assistente-botao {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 57;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 48px;
+  padding: 0 18px 0 14px;
+  border: 1px solid var(--nv-blush-line);
+  border-radius: 999px;
+  background: rgba(253, 250, 247, 0.96);
+  box-shadow: 0 20px 40px -18px rgba(143, 84, 78, 0.55);
+  font-family: var(--nv-sans);
+  font-size: 14.5px;
+  color: var(--nv-rose-deep);
+  cursor: pointer;
+  transition: bottom 0.3s var(--nv-ease), box-shadow 0.3s var(--nv-ease);
+}
+.assistente-botao:hover { box-shadow: 0 24px 44px -16px rgba(143, 84, 78, 0.7); }
+.assistente-botao:focus-visible,
+.assistente button:focus-visible,
+.assistente a:focus-visible { outline: 2px solid var(--nv-rose-deep); outline-offset: 2px; }
+.assistente:focus { outline: none; }
+
+/* It steps up when something else holds that corner: the cart, an order still open, the reminder. */
+body:has(.presentes-cart-fab) .assistente-botao { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 80px); }
+body:has(.shell-lembrete) .assistente-botao { bottom: calc(max(16px, env(safe-area-inset-bottom)) + 210px); }
+
+.assistente {
+  position: fixed;
+  right: max(16px, env(safe-area-inset-right));
+  bottom: max(18px, env(safe-area-inset-bottom));
+  z-index: 80;
+  display: flex;
+  flex-direction: column;
+  width: min(380px, calc(100vw - 32px));
+  height: min(580px, calc(100dvh - 40px));
+  border: 1px solid var(--nv-blush-line);
+  border-radius: 20px;
+  background: var(--nv-card);
+  box-shadow: 0 30px 70px -24px rgba(67, 56, 47, 0.5);
+  font-family: var(--nv-sans);
+  color: var(--nv-text);
+  overflow: hidden;
+  animation: nv-fade-up 0.35s var(--nv-ease) both;
+}
+.assistente__topo {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 12px 14px 20px;
+  border-bottom: 1px solid var(--nv-border);
+  background: var(--nv-blush-soft);
+}
+.assistente__topo h2 { margin: 0; font-family: var(--nv-serif); font-weight: 400; font-size: 19px; color: var(--nv-ink); }
+.assistente__topo p { margin: 3px 0 0; font-size: 12.5px; color: var(--nv-text); }
+.assistente__fechar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 44px;
+  height: 44px;
+  border: 0;
+  border-radius: 50%;
+  background: none;
+  color: var(--nv-rose-deep);
+  cursor: pointer;
+}
+.assistente__fechar:hover { background: var(--nv-blush); }
+
+.assistente__lista {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px 16px;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+}
+.assistente__fala {
+  align-self: flex-start;
+  max-width: 86%;
+  margin: 0;
+  padding: 10px 14px;
+  border: 1px solid var(--nv-border);
+  border-radius: 16px 16px 16px 4px;
+  background: #fff;
+  font-size: 15px;
+  line-height: 1.55;
+  white-space: pre-line;
+  overflow-wrap: anywhere;
+}
+.assistente__fala--convidado {
+  align-self: flex-end;
+  border-color: transparent;
+  border-radius: 16px 16px 4px 16px;
+  background: var(--nv-rose-deep);
+  color: #fff;
+}
+.assistente__fala a { color: var(--nv-rose-deep); text-decoration: underline; text-underline-offset: 3px; }
+.assistente__sugestoes { display: flex; flex-wrap: wrap; gap: 8px; }
+.assistente__sugestoes button {
+  min-height: 40px;
+  padding: 8px 14px;
+  border: 1px solid var(--nv-rose);
+  border-radius: 999px;
+  background: none;
+  font: inherit;
+  font-size: 14px;
+  color: var(--nv-rose-deep);
+  cursor: pointer;
+}
+.assistente__sugestoes button:hover { background: var(--nv-blush-soft); }
+.assistente__erro { margin: 0; font-size: 14px; line-height: 1.5; color: #a03d33; }
+
+.assistente__escrevendo { display: flex; gap: 5px; padding: 15px 16px; }
+.assistente__escrevendo i {
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: var(--nv-rose);
+  animation: assistente-ponto 1.2s ease-in-out infinite;
+}
+.assistente__escrevendo i:nth-of-type(2) { animation-delay: 0.15s; }
+.assistente__escrevendo i:nth-of-type(3) { animation-delay: 0.3s; }
+@keyframes assistente-ponto { 0%, 60%, 100% { opacity: 0.35; } 30% { opacity: 1; } }
+
+.assistente__form { display: flex; align-items: center; gap: 8px; padding: 12px 12px 0 16px; border-top: 1px solid var(--nv-border); }
+/* 16px: anything smaller makes the iPhone zoom in on focus. */
+.assistente__form textarea { display: block; flex: 1; min-width: 0; margin: 0; max-height: 120px; padding: 11px 14px; font-size: 16px; line-height: 1.4; resize: none; field-sizing: content; }
+.assistente__enviar {
+  flex: none;
+  display: grid;
+  place-items: center;
+  width: 46px;
+  height: 46px;
+  border: 0;
+  border-radius: 50%;
+  background: var(--nv-rose-deep);
+  color: #fff;
+  cursor: pointer;
+}
+.assistente__enviar:disabled { opacity: 0.4; cursor: default; }
+.assistente__nota { margin: 0; padding: 8px 16px 12px; font-size: 12px; line-height: 1.4; color: var(--nv-text); }
+
+@media (max-width: 520px) {
+  .assistente-botao { right: 10px; }
+  /* The cookie notice covers the bottom of the phone until the guest chooses. */
+  body:has(.shell-cookies) .assistente-botao { display: none; }
+  body:has(.presentes-pedido-aberto) .assistente-botao { bottom: calc(max(18px, env(safe-area-inset-bottom)) + 80px); }
+  body:has(.shell-lembrete) .assistente-botao { bottom: calc(max(10px, env(safe-area-inset-bottom)) + 112px); }
+  .assistente { right: 8px; left: 8px; bottom: calc(max(8px, env(safe-area-inset-bottom)) + var(--teclado, 0px)); width: auto; height: min(600px, calc(100dvh - 24px - var(--teclado, 0px))); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .assistente, .assistente__escrevendo i { animation: none; }
+  .assistente-botao { transition: none; }
+}

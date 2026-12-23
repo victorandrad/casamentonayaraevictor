@@ -8,6 +8,7 @@ import { useLoad } from '../useLoad';
 import { ContaMercadoPago } from '../ContaMercadoPago';
 import { SegurancaSite } from '../SegurancaSite';
 import { AcessoClaude } from '../AcessoClaude';
+import { AssistenteSite } from '../AssistenteSite';
 
 const carregar = () => adminApi<ConfigData>('/admin/configuracoes');
 
@@ -133,6 +134,8 @@ export function Configuracoes({ usuario }: { usuario: Usuario }) {
           </p>
         )}
       </form>
+
+      {usuario.dono && <AssistenteSite />}
 
       <AcessoClaude />
 

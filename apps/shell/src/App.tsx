@@ -8,6 +8,7 @@ import { Verse } from './components/Verse';
 import { Petals } from './components/Petals';
 import { Footer } from './components/Footer';
 import { MapaMaroto } from './components/MapaMaroto';
+import { Assistente } from './components/Assistente';
 import { AvisoCookies } from './components/AvisoCookies';
 import { LembretePresenca } from './components/LembretePresenca';
 import { ancorarAoCarregar, abreNumaSecao, linksDeSecaoSemHash } from './ancora';
@@ -119,6 +120,7 @@ export function App() {
       <RemoteSlot name="rsvp/Portaria" component={Portaria} />
       <AvisoCookies />
       {!mapa && <LembretePresenca />}
+      {!mapa && <Assistente />}
       {mapa && <MapaMaroto onFim={fecharMapa} />}
     </>
   );

@@ -63,6 +63,8 @@ const iconPaths = {
   check: 'M5 12.5l4.5 4.5L19 7.5',
   play: 'M8.5 5.5v13l10-6.5z',
   upload: 'M12 15.5V4.5M7.5 9L12 4.5 16.5 9M4.5 15v4.5h15V15',
+  chat: 'M4 5.5h16v11h-8.5L7 20.5v-4H4zM8 9.5h8M8 12.8h5',
+  close: 'M6 6l12 12M18 6L6 18',
   images: 'M8 8h12v11H8zM4.5 5H16M4.5 5v11M8 16.5l3.5-3.5 2.5 2.5 2-2 4 4',
 } as const;
 

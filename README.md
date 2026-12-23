@@ -32,6 +32,7 @@ O site do nosso casamento: convite, confirmação de presença, lista de present
 | 📷 | **Álbum de fotos retrô** que abre como um livro, com páginas virando | Envio de fotos, legendas, momentos e ordem |
 | 💬 | **Mural de recados** | Moderação dos recados |
 | 🚪 | **Check-in na portaria** com leitor de QR | |
+| 🤖 | **Assistente** que tira dúvidas (Claude Haiku 5.5) | Chave da API (guardada cifrada), liga/desliga e uso em Configurações |
 | ✉️ | Recibo do presente por e-mail | Reenvio de recibos, usuários e convites por e-mail |
 
 ---
@@ -447,11 +448,14 @@ Ainda dá para usar um token criado à mão no painel. Ele serve para clientes s
 | `GET/POST /api/public/recados` | público | mural (POST limitado a 5/hora por IP) |
 | `GET /api/public/presentes` · `GET /api/public/pagamento` · `POST /api/public/pagamentos` | público | lista, chave pública do formulário e pagamento dos presentes |
 | `GET /api/public/galeria` | público | fotos do álbum |
+| `GET/POST /api/public/chat` | público | assistente do site (30 perguntas/hora por IP, 1.000/dia no total) |
 | `POST /api/mercadopago/webhook` | Mercado Pago | confirmação de pagamentos |
 | `POST /api/auth/login` · `logout` · `GET me` | — | sessão do painel |
 | `/api/auth/convite/:token` · `recuperar-senha` · `redefinir/:token` | — | convites e recuperação de senha |
 | `/api/admin/*` | noivos | painel (alguns só para o master) |
 | `POST /api/mcp` · `/api/admin/*` com `Authorization: Bearer nv_…` · `/api/oauth/*` · `/.well-known/oauth-*` | Claude (login OAuth ou token do painel) | servidor MCP e o painel por trás dele, sem conta, usuários, Mercado Pago e tokens ([Claude](#claude)) |
+
+🤖 **Assistente:** o que ele sabe está em [assistentePrompt.ts](apps/api/src/assistentePrompt.ts). A recepção só entra no texto enviado ao Claude quando o convite aberto a inclui, e cada resposta é conferida antes de sair (nada da recepção para os outros convites, nada da administração do site para ninguém). `npm test -w @nv/api` confere essas regras: rode ao mudar os textos.
 
 🔒 **Segurança:** senhas com scrypt; sessão em cookie `HttpOnly` + `SameSite=Lax` (o banco guarda só o hash do token, validade de 30 dias); escritas de outras origens recusadas (`ALLOWED_ORIGINS`); login limitado a 5 tentativas a cada 15 min. Em produção, HTTPS com `COOKIE_SECURE=true`.
 

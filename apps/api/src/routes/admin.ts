@@ -1,12 +1,13 @@
 import type { FastifyInstance, FastifyReply } from 'fastify';
 import { ICONES_CATEGORIA } from '@nv/shared/categorias';
 import { IDS_MOMENTOS } from '@nv/shared/galeria';
-import type { AplicacaoMercadoPagoInput, CategoriaInput, CredenciaisMercadoPagoInput, Configuracoes, ConfiguracoesInput, ConvidadoInput, FotoGaleriaInput, FotosConvidadosAdmin, ModoFotosConvidados, OrganizacaoLista, PresenteInput } from '@nv/shared/types';
+import type { AjustesAssistente, AplicacaoMercadoPagoInput, CategoriaInput, CredenciaisMercadoPagoInput, Configuracoes, ConfiguracoesInput, ConvidadoInput, FotoGaleriaInput, FotosConvidadosAdmin, ModoFotosConvidados, OrganizacaoLista, PresenteInput } from '@nv/shared/types';
 import { destroyOtherSessions, requireAuth, requireOwner, SESSION_COOKIE } from '../auth.ts';
 import * as repo from '../repo.ts';
 import { enviarReciboDoPedido, listarPedidos } from '../pedidos.ts';
 import * as mercadoPagoConta from '../mercadopagoConta.ts';
 import { ultimoErroMercadoPago } from '../mercadopago.ts';
+import * as assistente from '../assistente.ts';
 import { avisosCsp } from './csp.ts';
 import { fotoEmJpeg, ImagemInvalida, LADO_GALERIA, LADO_PRESENTE, removerImagem, salvarImagem, TIPOS_ACEITOS } from '../uploads.ts';
 import { gerarZip } from '../zip.ts';
@@ -110,7 +111,7 @@ const notFound = { erro: 'Item não encontrado.' };
 
 // What a token of the Claude access (MCP) never reaches: the account, the panel's users, the payment
 // account, the site's security and the tokens themselves. Those stay for someone logged in.
-const ROTAS_FORA_DO_TOKEN = ['/api/admin/conta', '/api/admin/usuarios', '/api/admin/mercadopago', '/api/admin/seguranca', '/api/admin/tokens'];
+const ROTAS_FORA_DO_TOKEN = ['/api/admin/conta', '/api/admin/usuarios', '/api/admin/mercadopago', '/api/admin/assistente', '/api/admin/seguranca', '/api/admin/tokens'];
 
 declare module 'fastify' {
   interface FastifyRequest {
@@ -139,6 +140,7 @@ export async function adminRoutes(app: FastifyInstance) {
     if (
       (rota === '/api/admin/configuracoes' && req.method !== 'GET') ||
       rota.startsWith('/api/admin/mercadopago') ||
+      rota.startsWith('/api/admin/assistente') ||
       rota.startsWith('/api/admin/seguranca') ||
       rota.startsWith('/api/admin/tokens')
     ) {
@@ -768,5 +770,58 @@ export async function adminRoutes(app: FastifyInstance) {
     await mercadoPagoConta.removerAplicacao();
     req.log.info('aplicação do Mercado Pago removida');
     return mercadoPagoConta.situacao();
+  });
+
+  // ---- The site's assistant (Claude API key, on/off) ----
+
+  app.get('/assistente', async () => assistente.situacao());
+
+  app.put<{ Body: { chave: string } }>(
+    '/assistente/chave',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['chave'],
+          additionalProperties: false,
+          properties: { chave: { type: 'string', pattern: '^sk-ant-[A-Za-z0-9_-]{20,300}$' } },
+        },
+      },
+    },
+    async (req, reply) => {
+      try {
+        await assistente.salvarChave(req.body.chave, req.usuario!.id);
+      } catch (error) {
+        if (error instanceof assistente.ChaveRecusada) return reply.code(400).send({ erro: error.message });
+        req.log.error({ err: (error as Error).message }, 'falha ao conferir a chave da Anthropic');
+        return reply.code(502).send({ erro: 'Não foi possível falar com a Anthropic agora. Tente de novo em instantes.' });
+      }
+      req.log.info('chave do assistente cadastrada');
+      return assistente.situacao();
+    },
+  );
+
+  app.patch<{ Body: AjustesAssistente }>(
+    '/assistente',
+    {
+      schema: {
+        body: {
+          type: 'object',
+          required: ['ligado'],
+          additionalProperties: false,
+          properties: { ligado: { type: 'boolean' } },
+        },
+      },
+    },
+    async (req) => {
+      await assistente.ligar(req.body.ligado);
+      return assistente.situacao();
+    },
+  );
+
+  app.delete('/assistente', async (req) => {
+    await assistente.removerChave();
+    req.log.info('chave do assistente removida');
+    return assistente.situacao();
   });
 }
