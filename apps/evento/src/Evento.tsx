@@ -23,10 +23,13 @@ export default function Evento() {
   const recepcao = convite?.recepcao ?? null;
   // Guests whose invite is for the ceremony only get a note about when to greet the couple.
   const soCerimonia = convite != null && recepcao == null;
-  // The letter opens with every invite; answering the RSVP updates the same invite and doesn't reopen it.
+  // The letter opens by itself only the first time an invite is opened (the API remembers); after that, from
+  // its little envelope here. Answering the RSVP updates the same invite and doesn't reopen or close it.
   const [carta, setCarta] = useState<'nova' | 'reler' | null>(null);
   const codigo = convite?.codigo;
-  useEffect(() => setCarta(codigo === undefined ? null : 'nova'), [codigo]);
+  const vista = convite?.cartaVista;
+  // eslint-disable-next-line react-hooks/exhaustive-deps -- `vista` counts only at the moment the invite opens
+  useEffect(() => setCarta(codigo === undefined || vista ? null : 'nova'), [codigo]);
   const fecharCarta = useCallback(() => setCarta(null), []);
   const cards: Array<{ icon: IconName; titulo: string; local: LocalEvento }> = [
     { icon: 'church', titulo: 'Cerimônia', local: locais.cerimonia },
