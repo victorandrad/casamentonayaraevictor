@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 import type { Presente } from '@nv/shared/types';
-import { acaoDaFerramenta, ferramentas, listaDePresentes, paraOModelo } from './assistenteAcoes.ts';
+import { acaoDaFerramenta, falaDePresentes, ferramentas, listaDePresentes, paraOModelo } from './assistenteAcoes.ts';
 import { recepcao } from './recepcao.ts';
 
 const taxa = { percentual: 0, fixoCentavos: 0 };
@@ -47,4 +47,10 @@ test('o modelo fica sabendo se o cartão foi concluído', () => {
   ]);
   assert.match(String(conversa[2].content), /presença: a pessoa concluiu.*\npronto\?/);
   assert.equal(conversa[0].content, 'vamos sim');
+});
+
+test('a lista de presentes só acompanha conversas sobre presentes', () => {
+  const fala = (texto: string) => falaDePresentes([{ de: 'convidado', texto }], presentes);
+  for (const texto of ['quero dar um presente', 'tem panelas?', 'o que custa até 200 reais?', 'aceita pix?']) assert.ok(fala(texto), texto);
+  for (const texto of ['que horas começa?', 'vamos todos', 'tem estacionamento?']) assert.ok(!fala(texto), texto);
 });

@@ -52,7 +52,8 @@ export function AssistenteSite() {
         Uma janela de conversa que tira dúvidas dos convidados: data, horário, endereço, traje, presentes e confirmação. Também
         prepara a resposta de presença, um recado para o mural e presentes no carrinho, que só são enviados quando a pessoa toca no botão. A
         recepção só é citada para quem abriu um convite que a inclui. As conversas não ficam guardadas no
-        site. Quem responde é o Claude Haiku 5.5, cerca de US$ 0,001 por pergunta.
+        site. Quem responde é o Claude Haiku 5.5, menos de US$ 0,001 por pergunta; as mais comuns têm
+        resposta pronta e não gastam nada.
       </p>
       {erro && (
         <p className="painel-alert" role="alert">

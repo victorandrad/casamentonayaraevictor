@@ -20,6 +20,15 @@ export const paletaTraje: ReadonlyArray<readonly [string, string]> = [
   ['#43382f', '#362d26'],
 ];
 
+// The questions the assistant suggests. The API answers these itself, without calling Claude (assistentePronto.ts).
+export const perguntasDoAssistente = [
+  'Que horas é a cerimônia?',
+  'Como chego à igreja?',
+  'Qual é o traje?',
+  'Quero confirmar presença',
+  'Quero deixar um recado',
+] as const;
+
 // Only the ceremony is public: the reception address comes from the API, for invites marked for it.
 export const locais = {
   cerimonia: {

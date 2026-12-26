@@ -3,8 +3,9 @@
 // Conversations aren't stored: each question arrives with the ones before it.
 import Anthropic from '@anthropic-ai/sdk';
 import type { AssistenteAdmin, ConvitePublico, MensagemChat, RespostaChat } from '@nv/shared/types';
-import { acaoDaFerramenta, ferramentas, FRASE_DA_ACAO, listaDePresentes, paraOModelo } from './assistenteAcoes.ts';
-import { conferirResposta, REGRAS_E_FATOS, SEM_INFORMACAO, situacaoAtual } from './assistentePrompt.ts';
+import { acaoDaFerramenta, falaDePresentes, ferramentas, FRASE_DA_ACAO, listaDePresentes, paraOModelo } from './assistenteAcoes.ts';
+import { respostaPronta } from './assistentePronto.ts';
+import { comMapas, conferirResposta, REGRAS_E_FATOS, SEM_INFORMACAO, situacaoAtual } from './assistentePrompt.ts';
 import { query, queryOne } from './db.ts';
 import { cifrar, decifrar } from './mercadopagoConta.ts';
 import { getPresentear, getTaxa, listPresentes } from './repo.ts';
@@ -96,6 +97,8 @@ async function contarPergunta(): Promise<void> {
 export async function responder(mensagens: MensagemChat[], convite: ConvitePublico | null): Promise<RespostaChat> {
   const linha = await ler();
   if (!linha?.ligado) throw new AssistenteIndisponivel('desligado');
+  const pronta = respostaPronta(mensagens.at(-1)!.texto);
+  if (pronta) return pronta;
   let chave: string;
   try {
     chave = decifrar(linha.chave);
@@ -105,6 +108,7 @@ export async function responder(mensagens: MensagemChat[], convite: ConvitePubli
   }
   const [presentear, taxa] = await Promise.all([getPresentear(), getTaxa()]);
   const presentes = presentear ? await listPresentes() : [];
+  const comLista = presentear && falaDePresentes(mensagens, presentes);
   await contarPergunta();
 
   try {
@@ -112,13 +116,14 @@ export async function responder(mensagens: MensagemChat[], convite: ConvitePubli
       model: MODELO,
       // Thinking counts too; the answers themselves are a few sentences.
       max_tokens: 4000,
-      output_config: { effort: 'medium' },
+      // Short answers from a short text: little to think about, and thinking is billed as output.
+      output_config: { effort: 'low' },
       system: [
         { type: 'text', text: REGRAS_E_FATOS, cache_control: { type: 'ephemeral' } },
-        ...(presentear ? [{ type: 'text' as const, text: listaDePresentes(presentes, taxa), cache_control: { type: 'ephemeral' as const } }] : []),
+        ...(comLista ? [{ type: 'text' as const, text: listaDePresentes(presentes, taxa), cache_control: { type: 'ephemeral' as const } }] : []),
         { type: 'text', text: situacaoAtual({ convite, presentear, agora: new Date() }) },
       ],
-      tools: ferramentas(presentear),
+      tools: ferramentas(comLista),
       messages: paraOModelo(mensagens),
     });
     ultimoErro = null;
@@ -134,11 +139,11 @@ export async function responder(mensagens: MensagemChat[], convite: ConvitePubli
     const acao = chamada && acaoDaFerramenta(chamada.name, chamada.input, { presentear, presentes, taxa });
     if (acao) {
       const conferido = conferirResposta(texto, convite);
-      return { texto: !texto || conferido === SEM_INFORMACAO ? FRASE_DA_ACAO[acao.tipo] : texto, acao };
+      return { texto: !texto || conferido === SEM_INFORMACAO ? FRASE_DA_ACAO[acao.tipo] : comMapas(texto, convite), acao };
     }
     if (chamada) return { texto: 'Não consegui preparar isso. Pode me dizer de outro jeito?' };
     if (!texto) throw new AssistenteIndisponivel(`resposta vazia (${resposta.stop_reason})`);
-    return { texto: conferirResposta(texto, convite) };
+    return { texto: comMapas(conferirResposta(texto, convite), convite) };
   } catch (error) {
     if (error instanceof Anthropic.APIError) {
       anotarErro(`${error.status ?? 'sem conexão'}: ${error.message}`);

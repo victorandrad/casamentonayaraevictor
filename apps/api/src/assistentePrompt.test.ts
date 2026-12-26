@@ -1,7 +1,8 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
+import { locais } from '@nv/shared/config';
 import type { Integrante, Resposta } from '@nv/shared/types';
-import { conferirResposta, REGRAS_E_FATOS, SEM_INFORMACAO, situacaoAtual } from './assistentePrompt.ts';
+import { comMapas, conferirResposta, REGRAS_E_FATOS, SEM_INFORMACAO, semMapas, situacaoAtual } from './assistentePrompt.ts';
 import { recepcao } from './recepcao.ts';
 
 const integrantes = [
@@ -30,7 +31,7 @@ test('convite só da cerimônia: nada sobre a recepção, com ou sem resposta', 
 test('convite com recepção: endereço e mapa entram', () => {
   const texto = completo({ integrantes, resposta: null, recepcao });
   assert.match(texto, /Recanto Espelho da Lua/);
-  assert.ok(texto.includes(recepcao.maps));
+  assert.ok(texto.includes('[mapa2]'));
 });
 
 test('a parte em cache é igual para todos e não leva nomes de convidados', () => {
@@ -61,4 +62,11 @@ test('resposta com a administração do site não sai para ninguém', () => {
 test('respostas comuns passam sem mudança', () => {
   const texto = 'A cerimônia é às 16h00, na Paróquia São José, em Itu.';
   assert.equal(conferirResposta(texto, null), texto);
+});
+
+test('mapas: o link entra na saída e volta como marca, e o da recepção só com o convite dela', () => {
+  assert.equal(comMapas('Fica em Itu. [mapa]', null), `Fica em Itu. ${locais.cerimonia.maps}`);
+  assert.equal(comMapas('Aqui: [mapa2]', { recepcao: null }), 'Aqui:');
+  assert.equal(comMapas('Aqui: [mapa2]', { recepcao }), `Aqui: ${recepcao.maps}`);
+  assert.equal(semMapas(`${locais.cerimonia.maps} e ${recepcao.maps}`), '[mapa] e [mapa2]');
 });

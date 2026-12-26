@@ -5,12 +5,12 @@ import type Anthropic from '@anthropic-ai/sdk';
 import { precoComTaxa } from '@nv/shared/taxas';
 import type { AcaoAssistente, MensagemChat, Presente, Taxa } from '@nv/shared/types';
 import { z } from 'zod';
-import { conferirResposta } from './assistentePrompt.ts';
+import { comMapas, conferirResposta, semMapas } from './assistentePrompt.ts';
 
 const PRESENCA: Anthropic.Tool = {
   name: 'confirmar_presenca',
   description:
-    'Mostra na conversa o cartão para responder se a pessoa e a família vêm ao casamento, ou para mudar a resposta. Use quando a pessoa disser que vem, que não vem ou que quer confirmar, mesmo sem convite aberto: o cartão pede o código. O cartão lista as pessoas do convite; não pergunte nomes.',
+    'Cartão para responder, ou mudar, quem do convite vem. Use quando a pessoa disser que vem, que não vem ou que quer confirmar. O cartão pede o código e lista as pessoas: não pergunte nada antes.',
   input_schema: {
     type: 'object',
     additionalProperties: false,
@@ -19,7 +19,7 @@ const PRESENCA: Anthropic.Tool = {
       resposta: {
         type: 'string',
         enum: ['todos_vao', 'ninguem_vai', 'escolher'],
-        description: 'todos_vao ou ninguem_vai só quando isso foi dito claramente; nos outros casos, escolher.',
+        description: 'Na dúvida, escolher.',
       },
     },
   },
@@ -28,14 +28,14 @@ const PRESENCA: Anthropic.Tool = {
 const RECADO: Anthropic.Tool = {
   name: 'deixar_recado',
   description:
-    'Mostra na conversa o cartão com um recado pronto para publicar no mural dos noivos, que é público. Use quando a pessoa quiser deixar um recado e já tiver dito o que quer escrever, ou pedir que você sugira um texto.',
+    'Cartão com um recado para o mural público dos noivos. Use quando a pessoa já disse o que escrever ou pediu que você sugira o texto.',
   input_schema: {
     type: 'object',
     additionalProperties: false,
     required: ['mensagem', 'nome'],
     properties: {
-      mensagem: { type: 'string', description: 'O recado, com as palavras da pessoa. Só reescreva se ela pedir. Até 600 caracteres.' },
-      nome: { type: 'string', description: 'Quem assina, se a pessoa disse. Se não disse, deixe vazio: ela preenche no cartão.' },
+      mensagem: { type: 'string', description: 'Com as palavras da pessoa; só reescreva se ela pedir. Até 600 caracteres.' },
+      nome: { type: 'string', description: 'Quem assina; vazio se a pessoa não disse.' },
     },
   },
 };
@@ -43,7 +43,7 @@ const RECADO: Anthropic.Tool = {
 const CARRINHO: Anthropic.Tool = {
   name: 'adicionar_ao_carrinho',
   description:
-    'Mostra na conversa o cartão para pôr presentes da lista no carrinho. Use quando a pessoa escolher um ou mais presentes. Se o pedido servir para vários itens da lista, pergunte qual antes.',
+    'Cartão para pôr no carrinho presentes que a pessoa escolheu. Se o pedido servir para vários itens da lista, pergunte qual.',
   input_schema: {
     type: 'object',
     additionalProperties: false,
@@ -56,8 +56,8 @@ const CARRINHO: Anthropic.Tool = {
           additionalProperties: false,
           required: ['numero', 'quantidade'],
           properties: {
-            numero: { type: 'integer', description: 'O número do presente em <lista_de_presentes>.' },
-            quantidade: { type: 'integer', description: '1, a não ser que a pessoa peça mais.' },
+            numero: { type: 'integer', description: 'Número na lista_de_presentes.' },
+            quantidade: { type: 'integer', description: 'Em geral, 1.' },
           },
         },
       },
@@ -65,18 +65,32 @@ const CARRINHO: Anthropic.Tool = {
   },
 };
 
-// The cart only while the couple has the gift buttons on.
-export const ferramentas = (presentear: boolean) => (presentear ? [PRESENCA, RECADO, CARRINHO] : [PRESENCA, RECADO]);
+// The cart only goes along with the list of gifts.
+export const ferramentas = (comLista: boolean) => (comLista ? [PRESENCA, RECADO, CARRINHO] : [PRESENCA, RECADO]);
 
-const reais = (centavos: number) => (centavos / 100).toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' });
+const reais = (centavos: number) => (centavos / 100).toLocaleString('pt-BR', { minimumFractionDigits: 2 });
 // Gifts that can still be given, in the order that numbers them for the model (never the real ids).
 const aVenda = (presentes: Presente[]) => presentes.filter((p) => p.disponivel !== 0);
 
+// The list is the largest text of all, so it only goes along when the guest is talking about gifts: a general
+// word for it, or a word from a gift's name.
+const DE_PRESENTES = /present|carrinho|compr|lista|cota|pix|reais|r\$|pre[cç]o|valor|cust|barat|car[oa]s?\b|lua de mel/i;
+const palavras = (texto: string) => texto.toLowerCase().match(/[\p{L}]{4,}/gu) ?? [];
+
+export function falaDePresentes(mensagens: MensagemChat[], presentes: Presente[]): boolean {
+  const ditas = mensagens.filter((m) => m.de === 'convidado').map((m) => m.texto);
+  if (mensagens.some((m) => m.acao?.tipo === 'carrinho') || ditas.some((t) => DE_PRESENTES.test(t))) return true;
+  // Without the final "s", so "panela" finds "Jogo de panelas".
+  const raiz = (p: string) => p.replace(/s$/, '');
+  const nomes = new Set(presentes.flatMap((p) => palavras(p.nome)).map(raiz));
+  return ditas.flatMap(palavras).some((p) => nomes.has(raiz(p)));
+}
+
 export function listaDePresentes(presentes: Presente[], taxa: Taxa): string {
   const linhas = aVenda(presentes).map(
-    (p, i) => `${i + 1}. ${p.nome}: ${reais(precoComTaxa(p.valorCentavos, taxa))}${p.disponivel === null ? ' (cota, pode repetir)' : ''}`,
+    (p, i) => `${i + 1}. ${p.nome}: ${reais(precoComTaxa(p.valorCentavos, taxa))}${p.disponivel === null ? ' (cota)' : ''}`,
   );
-  return `<lista_de_presentes>\n${linhas.join('\n')}\n</lista_de_presentes>`;
+  return `<lista_de_presentes>\nValores em reais. Cota pode repetir.\n${linhas.join('\n')}\n</lista_de_presentes>`;
 }
 
 const entradas = {
@@ -99,7 +113,7 @@ export function acaoDaFerramenta(nome: string, entrada: unknown, { presentear, p
   if (nome === 'deixar_recado') {
     const lido = entradas.deixar_recado.safeParse(entrada);
     if (!lido.success) return null;
-    const mensagem = lido.data.mensagem.slice(0, 600);
+    const mensagem = comMapas(lido.data.mensagem, null).slice(0, 600);
     // Everyone reads the wall: the reception's place can't go there, whoever is writing.
     if (conferirResposta(mensagem, null) !== mensagem) return null;
     return { tipo: 'recado', nome: lido.data.nome.slice(0, 80), mensagem };
@@ -133,5 +147,5 @@ export const paraOModelo = (mensagens: MensagemChat[]): Anthropic.MessageParam[]
   mensagens.map((m, i) => {
     const acao = m.de === 'convidado' ? mensagens[i - 1]?.acao : undefined;
     const nota = acao ? `<aviso_do_site>Cartão de ${ASSUNTO[acao.tipo]}: ${acao.feito ? 'a pessoa concluiu' : 'a pessoa ainda não concluiu'}.</aviso_do_site>\n` : '';
-    return { role: m.de === 'convidado' ? 'user' : 'assistant', content: nota + m.texto };
+    return { role: m.de === 'convidado' ? 'user' : 'assistant', content: nota + semMapas(m.texto) };
   });

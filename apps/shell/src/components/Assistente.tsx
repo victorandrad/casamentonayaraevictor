@@ -1,14 +1,13 @@
 import { Fragment, useEffect, useRef, useState, type FormEvent, type KeyboardEvent } from 'react';
-import { definirConvite, Icon, locais, useConvite } from '@nv/shared';
+import { definirConvite, Icon, locais, perguntasDoAssistente, useConvite } from '@nv/shared';
 import { api, errorMessage } from '@nv/shared/api';
 import type { AcaoAssistente, ChatInput, ConvitePublico, RespostaChat } from '@nv/shared/types';
 import { AcaoDoAssistente } from './AcaoDoAssistente';
 import './assistente.css';
 
-const SUGESTOES = ['Que horas é a cerimônia?', 'Como chego à igreja?', 'Qual é o traje?', 'Quero confirmar presença', 'Quero deixar um recado'];
 const MAX_PERGUNTA = 500;
-// How many messages go along with each question (odd: starts and ends with the guest).
-const MAX_CONTEXTO = 11;
+// How many messages go along with each question (odd: starts and ends with the guest). Each one is paid for again every time.
+const MAX_CONTEXTO = 7;
 
 type Mensagem = { de: 'convidado' | 'assistente'; texto: string; acao?: AcaoAssistente; feito?: boolean };
 
@@ -205,7 +204,7 @@ function Conversa({ codigo, inicio, aberto, onAbrir, onConvite }: ConversaProps)
         <p className="assistente__fala">Olá! Posso tirar dúvidas sobre o casamento, confirmar a sua presença e deixar um recado no mural.</p>
         {mensagens.length === 0 && !esperando && (
           <div className="assistente__sugestoes">
-            {SUGESTOES.map((s) => (
+            {perguntasDoAssistente.map((s) => (
               <button key={s} type="button" onClick={() => perguntar(s)}>
                 {s}
               </button>
