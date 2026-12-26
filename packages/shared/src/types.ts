@@ -29,6 +29,7 @@ export type ConvitePublico = {
   integrantes: Integrante[];
   resposta: Resposta | null;
   recepcao: LocalEvento | null;
+  cartaVista: boolean; // the letter's animation has already played for this invite
 };
 // The family's answer, member by member (`nome` only for open names). The status and the number of
 // companions are derived: 'sim' when anyone goes.

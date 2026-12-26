@@ -19,6 +19,12 @@ export async function publicRoutes(app: FastifyInstance) {
     return publico;
   });
 
+  // The guest opened the letter: its animation doesn't play again for this invite.
+  app.put<{ Params: { codigo: string } }>('/convites/:codigo/carta-vista', { schema: { params: codigoParams } }, async (req, reply) => {
+    if (!(await repo.marcarCartaVista(req.params.codigo))) return reply.code(404).send({ erro: 'Código não encontrado. Confira com os noivos.' });
+    return reply.code(204).send();
+  });
+
   app.put<{ Params: { codigo: string }; Body: Partial<RespostaInput> & Pick<RespostaInput, 'mensagem'> & { status?: 'sim' | 'nao'; acompanhantes?: number } }>(
     '/convites/:codigo/resposta',
     {

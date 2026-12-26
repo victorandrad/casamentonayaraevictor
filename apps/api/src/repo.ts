@@ -33,6 +33,7 @@ type ConvidadoRow = {
   recepcao: boolean;
   telefone: string | null;
   enviado_em: Date | null;
+  carta_vista_em: Date | null;
   criado_em: Date;
   integrantes: Integrante[];
   status: 'sim' | 'nao' | null;
@@ -42,7 +43,7 @@ type ConvidadoRow = {
 };
 
 const CONVIDADO_SELECT = `
-  SELECT c.id, c.codigo, c.nome, c.limite_acompanhantes, c.recepcao, c.telefone, c.enviado_em, c.criado_em,
+  SELECT c.id, c.codigo, c.nome, c.limite_acompanhantes, c.recepcao, c.telefone, c.enviado_em, c.criado_em, c.carta_vista_em,
          (SELECT coalesce(json_agg(json_build_object('id', i.id, 'nome', CASE WHEN i.livre THEN coalesce(i.nome_familia, i.nome) ELSE i.nome END,
                                                      'livre', i.livre, 'rotulo', CASE WHEN i.livre THEN i.nome END, 'vai', i.vai)
                                    ORDER BY i.ordem, i.id), '[]')
@@ -90,7 +91,16 @@ export async function findConvite(codigo: string): Promise<(ConvitePublico & { i
     integrantes: row.integrantes,
     resposta: toResposta(row),
     recepcao: row.recepcao ? recepcao : null,
+    cartaVista: row.carta_vista_em !== null,
   };
+}
+
+// Keeps the first time only. False when there is no such invite.
+export async function marcarCartaVista(codigo: string): Promise<boolean> {
+  const row = await queryOne('UPDATE convidados SET carta_vista_em = coalesce(carta_vista_em, now()) WHERE codigo = $1 RETURNING id', [
+    normalizeCodigo(codigo),
+  ]);
+  return row !== null;
 }
 
 // The answer's status and number of companions come from the members: 'sim' when anyone goes.

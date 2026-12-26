@@ -443,7 +443,7 @@ Ainda dá para usar um token criado à mão no painel. Ele serve para clientes s
 
 | Rota | Acesso | Uso |
 | --- | --- | --- |
-| `GET /api/public/convites/:codigo` · `PUT …/resposta` | público | RSVP pelo código do convite |
+| `GET /api/public/convites/:codigo` · `PUT …/resposta` · `PUT …/carta-vista` | público | RSVP pelo código do convite; a animação da carta toca só uma vez por convite |
 | `GET /api/public/checkin/:codigo` | público | validação na portaria |
 | `GET/POST /api/public/recados` | público | mural (POST limitado a 5/hora por IP) |
 | `GET /api/public/presentes` · `GET /api/public/pagamento` · `POST /api/public/pagamentos` | público | lista, chave pública do formulário e pagamento dos presentes |

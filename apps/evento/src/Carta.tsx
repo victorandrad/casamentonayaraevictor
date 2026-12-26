@@ -1,13 +1,14 @@
 import { useEffect, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { casamento, locais, manterNaSecao, nomesDoConvite } from '@nv/shared';
+import { api } from '@nv/shared/api';
 import type { ConvitePublico, LocalEvento } from '@nv/shared/types';
 import './carta.css';
 
 // Every invite arrives as a letter delivered by owl: a few envelopes fly across the screen, one
-// lands, the guest breaks the wax seal and reads it. Shown every time an invite is opened.
-// `reler` (the little letter in O grande dia) goes straight to the text, without the owl and the seal. Ceremony-only letters never mention the reception: those
-// guests must not learn of it.
+// lands, the guest breaks the wax seal and reads it. The text opens with every invite, but the owl and the
+// envelope play only once per invite (the API remembers): after that, and with `reler` (the little letter in O grande dia), it goes
+// straight to the text. Ceremony-only letters never mention the reception: those guests must not learn of it.
 type Fase = 'chegando' | 'fechada' | 'virada' | 'abrindo' | 'aberta';
 
 const endereco = (local: LocalEvento) => local.linhas.join(' · ');
@@ -56,7 +57,9 @@ const Aba = () => (
 export function Carta({ convite, reler, onFechar }: { convite: ConvitePublico; reler: boolean; onFechar: () => void }) {
   const recepcao = convite.recepcao;
   const calma = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const [fase, setFase] = useState<Fase>(reler ? 'aberta' : calma ? 'fechada' : 'chegando');
+  // Decided on opening, so nothing that changes meanwhile cuts the envelope's own ending short.
+  const [soTexto] = useState(reler || convite.cartaVista);
+  const [fase, setFase] = useState<Fase>(soTexto ? 'aberta' : calma ? 'fechada' : 'chegando');
 
   useEffect(() => {
     const anterior = document.body.style.overflow;
@@ -80,6 +83,13 @@ export function Carta({ convite, reler, onFechar }: { convite: ConvitePublico; r
     }
   }, [fase, calma]);
 
+  // Read for the first time. If this fails, the animation just plays once more next time.
+  const { codigo } = convite;
+  useEffect(() => {
+    if (fase !== 'aberta' || soTexto) return;
+    api(`/public/convites/${encodeURIComponent(codigo)}/carta-vista`, { method: 'PUT' }).catch(() => {});
+  }, [fase, soTexto, codigo]);
+
   const ir = (secao: string) => {
     onFechar();
     manterNaSecao(secao);
@@ -100,7 +110,7 @@ export function Carta({ convite, reler, onFechar }: { convite: ConvitePublico; r
       )}
 
       {/* Stays mounted while the letter unfolds, so the envelope can fall away behind it. */}
-      {!reler && (fase !== 'aberta' || !calma) && (
+      {!soTexto && (fase !== 'aberta' || !calma) && (
         <div className="carta__cena" aria-hidden={fase === 'aberta'}>
           <div className="carta__envelope">
             <button
