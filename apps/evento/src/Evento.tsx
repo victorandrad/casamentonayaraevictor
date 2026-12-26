@@ -25,12 +25,12 @@ export default function Evento() {
   const soCerimonia = convite != null && recepcao == null;
   // The letter opens by itself only the first time an invite is opened (the API remembers); after that, from
   // its little envelope here. Answering the RSVP updates the same invite and doesn't reopen or close it.
-  const [carta, setCarta] = useState<'nova' | 'reler' | null>(null);
+  const [carta, setCarta] = useState(false);
   const codigo = convite?.codigo;
   const vista = convite?.cartaVista;
   // eslint-disable-next-line react-hooks/exhaustive-deps -- `vista` counts only at the moment the invite opens
-  useEffect(() => setCarta(codigo === undefined || vista ? null : 'nova'), [codigo]);
-  const fecharCarta = useCallback(() => setCarta(null), []);
+  useEffect(() => setCarta(codigo !== undefined && !vista), [codigo]);
+  const fecharCarta = useCallback(() => setCarta(false), []);
   const cards: Array<{ icon: IconName; titulo: string; local: LocalEvento }> = [
     { icon: 'church', titulo: 'Cerimônia', local: locais.cerimonia },
     ...(recepcao ? [{ icon: 'cheers' as const, titulo: 'Recepção', local: recepcao }] : []),
@@ -42,7 +42,7 @@ export default function Evento() {
         <SectionHeader eyebrow="O grande dia" title={recepcao ? 'Cerimônia & Recepção' : 'Cerimônia'} />
 
         {convite && (
-          <button type="button" className="evento-convite nv-fade-up" onClick={() => setCarta('reler')}>
+          <button type="button" className="evento-convite nv-fade-up" onClick={() => setCarta(true)}>
             <span className="evento-convite__envelope" aria-hidden />
             <span className="evento-convite__texto">
               <span>Convite de</span>
@@ -80,7 +80,7 @@ export default function Evento() {
           </p>
         )}
         {soCerimonia && <p className="evento-aviso nv-reveal">Os noivos receberão os cumprimentos após a cerimônia.</p>}
-        {carta && convite && <Carta convite={convite} reler={carta === 'reler'} onFechar={fecharCarta} />}
+        {carta && convite && <Carta convite={convite} onFechar={fecharCarta} />}
       </div>
     </section>
   );

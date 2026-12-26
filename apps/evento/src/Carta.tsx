@@ -6,8 +6,8 @@ import type { ConvitePublico, LocalEvento } from '@nv/shared/types';
 import './carta.css';
 
 // Every invite arrives as a letter delivered by owl: a few envelopes fly across the screen, one
-// lands, the guest breaks the wax seal and reads it. It comes by itself only once per invite.
-// `reler` (the little letter in O grande dia) goes straight to the text, without the owl and the seal.
+// lands, the guest breaks the wax seal and reads it. It comes by itself only once per invite;
+// the little letter in O grande dia plays it all again.
 // Ceremony-only letters never mention the reception: those guests must not learn of it.
 type Fase = 'chegando' | 'fechada' | 'virada' | 'abrindo' | 'aberta';
 
@@ -54,10 +54,10 @@ const Aba = () => (
   </svg>
 );
 
-export function Carta({ convite, reler, onFechar }: { convite: ConvitePublico; reler: boolean; onFechar: () => void }) {
+export function Carta({ convite, onFechar }: { convite: ConvitePublico; onFechar: () => void }) {
   const recepcao = convite.recepcao;
   const calma = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
-  const [fase, setFase] = useState<Fase>(reler ? 'aberta' : calma ? 'fechada' : 'chegando');
+  const [fase, setFase] = useState<Fase>(calma ? 'fechada' : 'chegando');
 
   useEffect(() => {
     const anterior = document.body.style.overflow;
@@ -82,11 +82,11 @@ export function Carta({ convite, reler, onFechar }: { convite: ConvitePublico; r
   }, [fase, calma]);
 
   // Read for the first time. If this fails, the letter just comes once more next time.
-  const { codigo } = convite;
+  const { codigo, cartaVista } = convite;
   useEffect(() => {
-    if (fase !== 'aberta' || reler) return;
+    if (fase !== 'aberta' || cartaVista) return;
     api(`/public/convites/${encodeURIComponent(codigo)}/carta-vista`, { method: 'PUT' }).catch(() => {});
-  }, [fase, reler, codigo]);
+  }, [fase, cartaVista, codigo]);
 
   const ir = (secao: string) => {
     onFechar();
@@ -108,7 +108,7 @@ export function Carta({ convite, reler, onFechar }: { convite: ConvitePublico; r
       )}
 
       {/* Stays mounted while the letter unfolds, so the envelope can fall away behind it. */}
-      {!reler && (fase !== 'aberta' || !calma) && (
+      {(fase !== 'aberta' || !calma) && (
         <div className="carta__cena" aria-hidden={fase === 'aberta'}>
           <div className="carta__envelope">
             <button
