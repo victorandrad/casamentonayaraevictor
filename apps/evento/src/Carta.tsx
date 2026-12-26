@@ -12,6 +12,47 @@ type Fase = 'chegando' | 'fechada' | 'virada' | 'abrindo' | 'aberta';
 
 const endereco = (local: LocalEvento) => local.linhas.join(' · ');
 
+// The back of the envelope, drawn at its own 440 × 275 proportion. The side flaps start at the top corners and
+// meet under the top flap, which reaches lower than they do: closed, nothing inside can be seen.
+const Bolso = () => (
+  <svg className="carta__bolso" viewBox="0 0 440 275" aria-hidden>
+    <defs>
+      <linearGradient id="carta-lateral-e" x1="0" x2="1">
+        <stop offset="0" stopColor="#eadcb9" />
+        <stop offset="1" stopColor="#dccaa0" />
+      </linearGradient>
+      <linearGradient id="carta-lateral-d" x1="1" x2="0">
+        <stop offset="0" stopColor="#e6d7b2" />
+        <stop offset="1" stopColor="#d8c59a" />
+      </linearGradient>
+      <linearGradient id="carta-base" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stopColor="#f0e5c9" />
+        <stop offset="1" stopColor="#e4d4af" />
+      </linearGradient>
+    </defs>
+    <path fill="url(#carta-lateral-e)" d="M0 0 L224 150 L224 275 H6 Q0 275 0 269 Z" />
+    <path fill="url(#carta-lateral-d)" d="M440 0 L216 150 L216 275 H434 Q440 275 440 269 Z" />
+    <path
+      className="carta__dobra"
+      fill="url(#carta-base)"
+      d="M1.5 273 L208 159 Q220 152 232 159 L438.5 273 Q437 275 434 275 H6 Q3 275 1.5 273 Z"
+    />
+  </svg>
+);
+
+const Aba = () => (
+  <svg className="carta__aba" viewBox="0 0 440 182" aria-hidden>
+    <defs>
+      <linearGradient id="carta-aba" x1="0" x2="0" y1="0" y2="1">
+        <stop offset="0" stopColor="#f5ebd3" />
+        <stop offset="1" stopColor="#e3d2ab" />
+      </linearGradient>
+    </defs>
+    <path fill="url(#carta-aba)" d="M6 0 H434 Q440 0 439 4 L234 173 Q220 184 206 173 L1 4 Q0 0 6 0 Z" />
+    <path fill="none" stroke="rgba(140, 108, 60, 0.28)" d="M28 9 H412 L230 159 Q220 167 210 159 Z" />
+  </svg>
+);
+
 export function Carta({ convite, reler, onFechar }: { convite: ConvitePublico; reler: boolean; onFechar: () => void }) {
   const recepcao = convite.recepcao;
   const calma = typeof matchMedia === 'function' && matchMedia('(prefers-reduced-motion: reduce)').matches;
@@ -84,8 +125,8 @@ export function Carta({ convite, reler, onFechar }: { convite: ConvitePublico; r
               <div className="carta__papel carta__papel--saindo" aria-hidden>
                 <span>N &amp; V</span>
               </div>
-              <div className="carta__bolso" aria-hidden />
-              <div className="carta__aba" aria-hidden />
+              <Bolso />
+              <Aba />
               <button
                 type="button"
                 className="carta__selo"
